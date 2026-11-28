@@ -3,6 +3,8 @@
 À lire avant de toucher au dépôt. Dossier : `docs/dossier.md`. Avis du conseil : `docs/2.0-conseil.md`.
 Format commun des applis : dépôt `socle`, `docs/format.md`.
 
+## État (28/11/2026) — 2.7.4 : FastAPI 0.162.0, uvicorn[standard] 0.54.0. Jamais essayé sur la vraie installation.
+
 ## Où on en est
 
 - **2.7.1 (20/11/2026)** : copies communes du socle 0.11.1 (titre « Pour le relier » quand le réglage est dans l'appli).

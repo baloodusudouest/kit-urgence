@@ -1,5 +1,9 @@
 # Changelog — kit-urgence
 
+## 2.7.4 — 28 novembre 2026 (FastAPI aligné sur le socle)
+- Dépendances alignées sur le socle (revue du 28/11/2026) : `fastapi==0.162.0` (au lieu de 0.115.6) et `uvicorn[standard]==0.54.0`.
+- Suite de tests verte avec ces versions. Aucun changement de code. **Jamais essayé sur la vraie installation.**
+
 ## 2.7.3 — 23 novembre 2026 (listes déroulantes lisibles en sombre)
 
 - **Listes déroulantes illisibles sur PC** (constaté par Julien dans Dîme, 23/11/2026) : la liste ouverte d'un `<select>` gardait un fond blanc tout en reprenant le texte crème de l'appli. `frontend/src/app.css` reprend le bloc du socle 0.12.2 (« Listes déroulantes (socle 0.12.2) ») : choix aux couleurs des menus, titres de groupe en gras, choix désactivés en gris.
