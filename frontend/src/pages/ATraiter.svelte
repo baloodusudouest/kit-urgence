@@ -16,6 +16,7 @@
   import { api } from '$lib/api.js'
   import { jour, lienLivre } from '$lib/format.js'
   import { Button } from '$lib/components/ui/button/index.js'
+  import AllerALaTuile from '$lib/services/AllerALaTuile.svelte'   // 2.8.0 : contrat 4, « #/a-traiter?tuile=<id> »
 
   let { lectureSeule = false, ondeconnecte, oncompte } = $props()
 
@@ -42,10 +43,18 @@
   const visibles = $derived(d ? DEFS.filter((t) => d.tuiles[t.cle]?.nombre) : [])
   const t = $derived(d && choisie ? d.tuiles[choisie] : null)
 
+  // 2.8.0 : l'Anneau ouvre l'écran sur une tuile (« #/a-traiter?tuile=<id> ») ; la tuile s'ouvre aussi, une seule fois.
+  let viseeFaite = false
   function recevoir(etat) {
     d = etat
     oncompte?.(etat.total)
     if (choisie && !etat.tuiles[choisie]?.nombre) choisie = null
+    if (!viseeFaite) {
+      viseeFaite = true
+      const h = location.hash, i = h.indexOf('?')
+      const v = i < 0 ? '' : new URLSearchParams(h.slice(i + 1)).get('tuile')
+      if (v && DEFS.some((x) => x.cle === v) && etat.tuiles[v]?.nombre) choisie = v
+    }
   }
   async function lire() {
     try { recevoir(await api.get('/api/etat')) } catch (e) { if (e.statut === 401) ondeconnecte?.(); else message = e.message }
@@ -65,6 +74,8 @@
   <h1 class="titre">À traiter</h1>
 </header>
 
+<AllerALaTuile pret={!!d} />
+
 {#if !d}
   <p class="text-sm text-muted-foreground">Lecture…</p>
 {:else}
@@ -76,7 +87,7 @@
     <div class="grid grid-cols-2 gap-3 md:grid-cols-4" role="group" aria-label="Choses à traiter">
       {#each visibles as def}
         {@const Icone = def.icone}
-        <button type="button" aria-pressed={choisie === def.cle} onclick={() => { choisie = choisie === def.cle ? null : def.cle; message = '' }}
+        <button type="button" id={def.cle} aria-pressed={choisie === def.cle} onclick={() => { choisie = choisie === def.cle ? null : def.cle; message = '' }}
                 class="flex min-h-28 flex-col justify-between gap-2 rounded-2xl border bg-card p-4 text-left transition-colors hover:border-primary aria-pressed:border-primary">
           <span class="flex items-start justify-between">
             <Icone class="size-6 text-primary" aria-hidden="true" />

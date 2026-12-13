@@ -1,5 +1,13 @@
 # Changelog — kit-urgence
 
+## 2.8.0 — 13 décembre 2026 (contrat 4 : nombres « À traiter » lus par l'Anneau ; maison.py 0.12.0)
+- **Contrat 4 : nombres « À traiter » lus par l'Anneau ; maison.py 0.12.0** (socle 0.14.0). `app/maison.py` et `frontend/src/lib/services/AllerALaTuile.svelte` copiés du socle (ne pas les modifier ici).
+- Nouvelle route `GET /api/maison/a-traiter` (session du kit ou `ANNEAU_CLE`, jamais `MAISON_JETON`) : une entrée par tuile de l'écran qui attend une décision, calculée par `etat.tuiles` (le même calcul que l'écran, route `/api/etat`). Tuiles publiées : **Erreur**, **Livre à retirer ?**, **Kit à refabriquer**, **Liseuse pas à jour**, **Papier à réimprimer**, **Essai du kit**, **À compléter**, **Numéros à vérifier**, **Guides incomplets**, **Sans nouvelles**. « À savoir » n'est qu'une information : non publiée.
+- Après chaque geste qui écrit (POST, PUT, DELETE, par la session ou par jeton), le registre du socle est oublié : l'Anneau relit des nombres frais.
+- Écran « À traiter » : chaque tuile porte `id="<id>"` ; `#/a-traiter?tuile=<id>` ouvre l'écran, ouvre la tuile et défile jusqu'à elle (le routeur ignore ce qui suit « ? »).
+- Tests : `tests/test_a_traiter.py` (accès, ids, nombres égaux à l'écran, oubli après un geste) et un test d'écran (lien de l'Anneau sur PC et iPhone).
+- **Jamais essayé sur la vraie installation.**
+
 ## 2.7.4 — 28 novembre 2026 (FastAPI aligné sur le socle)
 - Dépendances alignées sur le socle (revue du 28/11/2026) : `fastapi==0.162.0` (au lieu de 0.115.6) et `uvicorn[standard]==0.54.0`.
 - Suite de tests verte avec ces versions. Aucun changement de code. **Jamais essayé sur la vraie installation.**

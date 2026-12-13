@@ -26,13 +26,18 @@
   let cible = $state(lireCible())   // ce qui suit la page dans l'adresse : « #/kit/02 » ouvre le livre 02
   let attente = $state(0) // nombre de choses à traiter, montré sur l'onglet
 
+  // 2.8.0 (contrat 4) : ce qui suit « ? » n'est pas la route (« #/a-traiter?tuile=erreur » ouvre « À traiter »).
+  function coupe(hash) {
+    return hash.split('?')[0].replace('#/', '')
+  }
+
   function lirePage() {
-    const p = location.hash.replace('#/', '').split('/')[0]
+    const p = coupe(location.hash).split('/')[0]
     return onglets.some((o) => o.page === p) ? p : 'a-traiter'
   }
 
   function lireCible() {
-    return location.hash.replace('#/', '').split('/').slice(1).map(decodeURIComponent)
+    return coupe(location.hash).split('/').slice(1).map(decodeURIComponent)
   }
 
   async function verifier() {

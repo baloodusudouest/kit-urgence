@@ -244,6 +244,16 @@ def test_un_lien_de_a_traiter_ouvre_le_bon_texte(page):
     assert "À COMPLÉTER" in page.locator("textarea").input_value()
 
 
+def test_un_lien_de_l_anneau_ouvre_a_traiter_sur_la_tuile(page, adresse):
+    """Contrat 4 : « #/a-traiter?tuile=<id> » ouvre l'écran « À traiter », la tuile existe et s'ouvre."""
+    page.goto(adresse + "/#/a-traiter?tuile=essai")
+    page.reload()                       # l'Anneau ouvre un nouvel onglet : l'appli démarre sur ce lien
+    page.get_by_role("heading", level=1, name="À traiter").wait_for()
+    page.locator("#essai").wait_for()
+    assert page.locator("#essai").get_attribute("aria-pressed") == "true"
+    assert page.get_by_role("region", name="Essai du kit").count() == 1
+
+
 def test_reglages_refuse_un_dossier_dangereux(page):
     aller(page, "Réglages")
     dossier = page.get_by_label(re.compile("Dossier des livres"))

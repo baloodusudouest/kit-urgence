@@ -390,6 +390,37 @@ SERVICES.ajouter(
 maison.monter_services(app, SERVICES, _session_ok)
 
 
+# ================================================================ « À traiter » lu par l'Anneau (2.8.0, contrat 4, socle 0.12.0)
+# GET /api/maison/a-traiter : une entrée par tuile de l'écran « À traiter » qui attend une décision de Julien, avec le
+# MÊME calcul que l'écran (`etat.tuiles`, route /api/etat). « À savoir » (avertissement) n'est qu'une information :
+# elle n'est pas publiée. Libellés génériques, jamais un nom de papier ni de contact.
+
+TUILES_A_TRAITER = (
+    ("erreur", "Erreur"), ("disparition", "Livre à retirer ?"), ("modifie", "Kit à refabriquer"),
+    ("liseuse", "Liseuse pas à jour"), ("papier", "Papier à réimprimer"), ("essai", "Essai du kit"),
+    ("completer", "À compléter"), ("verifier", "Numéros à vérifier"), ("guides", "Guides incomplets"),
+    ("silence", "Sans nouvelles"),
+)
+
+
+def _tuiles_a_traiter() -> list[dict]:
+    calcul = etat.tuiles(config.load())["tuiles"]
+    return [{"id": cle, "nom": nom, "nombre": int(calcul[cle]["nombre"])} for cle, nom in TUILES_A_TRAITER]
+
+
+A_TRAITER = maison.monter_a_traiter(app, _tuiles_a_traiter, _session_ok, lien="#/a-traiter")
+
+
+@app.middleware("http")
+async def _oublier_a_traiter(request: Request, appel):
+    """Après chaque geste qui écrit (POST/PUT/DELETE, par la session ou par jeton), l'Anneau relit des nombres frais."""
+    try:
+        return await appel(request)
+    finally:
+        if request.method in ("POST", "PUT", "DELETE", "PATCH"):
+            A_TRAITER.oublier()
+
+
 @app.get("/health")
 def health(request: Request) -> dict:
     """2.6.0 : + version_socle, taches, copie_base (null : le kit n'a pas de base SQLite) ; messages d'erreur

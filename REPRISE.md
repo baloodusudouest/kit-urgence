@@ -3,6 +3,8 @@
 À lire avant de toucher au dépôt. Dossier : `docs/dossier.md`. Avis du conseil : `docs/2.0-conseil.md`.
 Format commun des applis : dépôt `socle`, `docs/format.md`.
 
+## État (13/12/2026) — 2.8.0 : contrat 4, « À traiter » lu par l'Anneau (socle 0.14.0, maison.py 0.12.0). `GET /api/maison/a-traiter` (`main._tuiles_a_traiter`, `main.A_TRAITER`, lien `#/a-traiter`) publie dix tuiles de l'écran avec le calcul de `etat.tuiles` (« À savoir » exclue : information) ; `A_TRAITER.oublier()` après chaque POST/PUT/DELETE (middleware central). Chaque tuile de `ATraiter.svelte` a son `id` ; `#/a-traiter?tuile=<id>` ouvre la tuile (`AllerALaTuile.svelte`, routeur coupé au premier « ? »). Les changements faits par la scrutation seule se voient au bout de 60 s. Jamais essayé sur la vraie installation.
+
 ## État (28/11/2026) — 2.7.4 : FastAPI 0.162.0, uvicorn[standard] 0.54.0. Jamais essayé sur la vraie installation.
 
 ## Où on en est
