@@ -16,6 +16,7 @@
   import { api } from '$lib/api.js'
   import { jour, lienLivre } from '$lib/format.js'
   import { Button } from '$lib/components/ui/button/index.js'
+  import Repliable from '$lib/components/Repliable.svelte'
   import AllerALaTuile from '$lib/services/AllerALaTuile.svelte'   // 2.8.0 : contrat 4, « #/a-traiter?tuile=<id> »
 
   let { lectureSeule = false, ondeconnecte, oncompte } = $props()
@@ -102,8 +103,9 @@
   {#if t}
     <section class="mt-4 rounded-2xl border bg-card p-5" aria-label={DEFS.find((x) => x.cle === choisie).nom}>
       {#if choisie === 'erreur'}
-        <h2 class="text-lg font-semibold">Quelque chose a échoué</h2>
-        <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">{#each t.lignes as l}<li>{l}</li>{/each}</ul>
+        <Repliable titre="Quelque chose a échoué" nombre={t.lignes.length} ouvert={true}>
+          <ul class="list-disc space-y-1 pl-5 text-sm">{#each t.lignes as l}<li>{l}</li>{/each}</ul>
+        </Repliable>
         <p class="mt-2 text-sm text-muted-foreground">Un livre qui échoue ne remplace jamais le dernier bon : l'ancien reste en place.</p>
         <div class="mt-3"><Button onclick={() => geste('fabriquer', '/api/generer', {}, 'Kit refabriqué.')} disabled={!!attente}>{attente ? 'Fabrication…' : 'Refabriquer'}</Button></div>
 
@@ -111,7 +113,8 @@
         <h2 class="text-lg font-semibold">Ce livre n'a plus de source</h2>
         <p class="mt-1 text-sm text-muted-foreground">Le kit ne retire jamais seul un livre : il serait ensuite effacé de la liseuse. Si c'est une erreur
           (papier retiré par mégarde, mot de passe des papiers absent de la stack), corrige la cause et refabrique : le livre reste.</p>
-        <ul class="mt-3 space-y-2">
+        <Repliable class="mt-3" titre="Livres sans source" nombre={t.livres.length} ouvert={true}>
+        <ul class="space-y-2">
           {#each t.livres as nom}
             <li class="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span>{nom}</span>
@@ -119,6 +122,7 @@
             </li>
           {/each}
         </ul>
+        </Repliable>
 
       {:else if choisie === 'modifie'}
         <h2 class="text-lg font-semibold">Des sources ont changé</h2>
@@ -147,7 +151,9 @@
           <p class="mt-1 text-sm text-muted-foreground">Elle n'a jamais été marquée imprimée.</p>
         {:else if t.changements.length}
           <p class="mt-1 text-sm text-muted-foreground">Changé depuis la dernière impression — à toi de juger si ça vaut une réimpression :</p>
-          <ul class="mt-1 list-disc pl-5 text-sm">{#each t.changements as c}<li>{c}</li>{/each}</ul>
+          <Repliable class="mt-1" titre="Changements" nombre={t.changements.length}>
+            <ul class="list-disc pl-5 text-sm">{#each t.changements as c}<li>{c}</li>{/each}</ul>
+          </Repliable>
         {:else}
           <p class="mt-1 text-sm text-muted-foreground">Le contenu est le même qu'à la dernière impression ; seule la mise en page a été refaite.</p>
         {/if}
@@ -173,28 +179,31 @@
         <div class="mt-3"><Button onclick={() => geste('essai', '/api/essai', { points }, 'Essai noté.')} disabled={!!attente || !essaiComplet}>Noter l'essai</Button></div>
 
       {:else if choisie === 'completer'}
-        <h2 class="text-lg font-semibold">Passages « À COMPLÉTER »</h2>
-        <ul class="mt-2 space-y-1 text-sm">
+        <Repliable titre="Passages « À COMPLÉTER »" nombre={t.lignes.length}>
+        <ul class="space-y-1 text-sm">
           {#each t.lignes as l}
             <li><a class="underline" href={l.ou === 'texte' ? `#/kit/${l.nom.startsWith('00') ? '00' : '01'}/${encodeURIComponent(l.nom)}` : '#/kit/02'}>
               {l.ou === 'texte' ? `Texte « ${l.titre} »` : `Numéro « ${l.nom} » (${l.titre})`}</a>{l.nombre > 1 ? ` — ${l.nombre} passages` : ''}</li>
           {/each}
         </ul>
+        </Repliable>
 
       {:else if choisie === 'verifier'}
-        <h2 class="text-lg font-semibold">Numéros jamais vérifiés</h2>
-        <p class="mt-1 text-sm text-muted-foreground">À contrôler sur une facture ou le site officiel.</p>
-        <ul class="mt-2 space-y-1 text-sm">{#each t.lignes as l}<li><strong class="font-medium">{l.nom}</strong> : {l.numero}</li>{/each}</ul>
+        <Repliable titre="Numéros jamais vérifiés" sousTitre="À contrôler sur une facture ou le site officiel" nombre={t.lignes.length}>
+          <ul class="space-y-1 text-sm">{#each t.lignes as l}<li><strong class="font-medium">{l.nom}</strong> : {l.numero}</li>{/each}</ul>
+        </Repliable>
         <p class="mt-3 text-sm"><a class="underline" href="#/kit/02">Les corriger ou les marquer vérifiés</a></p>
 
       {:else if choisie === 'guides'}
-        <h2 class="text-lg font-semibold">Guides qui ne partent pas dans le kit</h2>
-        <ul class="mt-2 space-y-1 text-sm">{#each t.lignes as g}<li><strong class="font-medium">{g.titre}</strong> — il manque : {g.manques.join(', ')}</li>{/each}</ul>
+        <Repliable titre="Guides qui ne partent pas dans le kit" nombre={t.lignes.length}>
+          <ul class="space-y-1 text-sm">{#each t.lignes as g}<li><strong class="font-medium">{g.titre}</strong> — il manque : {g.manques.join(', ')}</li>{/each}</ul>
+        </Repliable>
         <p class="mt-3 text-sm"><a class="underline" href="#/kit/04">Déposer les fichiers ou compléter les fiches</a></p>
 
       {:else}
-        <h2 class="text-lg font-semibold">{DEFS.find((x) => x.cle === choisie).nom}</h2>
-        <ul class="mt-2 list-disc space-y-1 pl-5 text-sm">{#each t.lignes as l}<li>{l}</li>{/each}</ul>
+        <Repliable titre={DEFS.find((x) => x.cle === choisie).nom} nombre={t.lignes.length}>
+          <ul class="list-disc space-y-1 pl-5 text-sm">{#each t.lignes as l}<li>{l}</li>{/each}</ul>
+        </Repliable>
       {/if}
       {#if lectureSeule && ['disparition', 'liseuse'].includes(choisie)}<p class="mt-2 text-sm text-muted-foreground">Lecture seule : ce geste est refusé.</p>{/if}
     </section>

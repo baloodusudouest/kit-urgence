@@ -3,6 +3,7 @@
   import { api } from '$lib/api.js'
   import { jour } from '$lib/format.js'
   import { Button } from '$lib/components/ui/button/index.js'
+  import Repliable from '$lib/components/Repliable.svelte'
 
   let { numeros, lectureSeule = false, onchange, onerreur } = $props()
   let edition = $state(null)   // { cat, indice (null = ajout), nom, numero, note }
@@ -24,8 +25,8 @@
 </script>
 
 {#each numeros as cat (cat.indice)}
-  <h3 class="etiquette mt-4">{cat.nom}</h3>
-  <ul class="mt-1 divide-y" aria-label={cat.nom}>
+  <Repliable class="mt-4" titre={cat.nom} nombre={cat.numeros.length}>
+  <ul class="divide-y" aria-label={cat.nom}>
     {#each cat.numeros as n (n.indice)}
       <li class="py-2">
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -42,6 +43,7 @@
       </li>
     {/each}
   </ul>
+  </Repliable>
   {#if edition && edition.cat === cat.indice && edition.indice === null}{@render formulaire()}
   {:else}<div class="mt-1"><Button variant="outline" onclick={() => (edition = { cat: cat.indice, indice: null, nom: '', numero: '', note: '' })} disabled={lectureSeule}>Ajouter un numéro</Button></div>{/if}
 {/each}

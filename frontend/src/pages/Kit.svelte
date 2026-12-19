@@ -12,6 +12,7 @@
   import Numeros from '$lib/kit/Numeros.svelte'
   import Papiers from '$lib/kit/Papiers.svelte'
   import Guides from '$lib/kit/Guides.svelte'
+  import Repliable from '$lib/components/Repliable.svelte'
 
   let { lectureSeule = false, ondeconnecte, cible = [] } = $props()
   let d = $state(null)
@@ -84,7 +85,8 @@
 
             {:else if l.numero === '02'}
               <p class="mt-3 text-muted-foreground">Les contacts viennent de carnet (groupe Urgence), reçus le {quand(d.recus_le)}. Ils se modifient dans carnet.</p>
-              <ul class="mt-2 divide-y" aria-label="Contacts">
+              <Repliable class="mt-2" titre="Contacts" nombre={d.contacts.length}>
+              <ul class="divide-y" aria-label="Contacts">
                 {#each d.contacts as c}
                   <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2">
                     <span><span class="font-medium">{c.nom}</span> <span class="text-muted-foreground">{c.tels.join(' · ')}</span></span>
@@ -92,6 +94,7 @@
                   </li>
                 {:else}<li class="py-2 text-muted-foreground">Aucun contact reçu.</li>{/each}
               </ul>
+              </Repliable>
               <Numeros numeros={d.numeros} {lectureSeule} onchange={lire} onerreur={refus} />
 
             {:else if l.numero === '05'}

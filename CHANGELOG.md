@@ -1,5 +1,15 @@
 # Changelog — kit-urgence
 
+## 2.9.0 — 19 décembre 2026 (listes repliables)
+- Composant commun `Repliable` (socle 0.15.0, `frontend/src/lib/components/Repliable.svelte`, copie du socle) : toute liste de l'appli est dans un bloc repliable, **ouvert au départ jusqu'à 5 éléments, replié au-delà**, sans mémoire de l'état (choix de Julien du 19/12/2026). Aucun changement de comportement, de texte ni de donnée.
+- Listes passées dans `Repliable` (écran › liste) :
+  - Kit › Contacts (livre 02) ; Kit › Textes (livres 00 et 01, forcée ouverte si un lien de « À traiter » vise un texte) ; Kit › Versions gardées (d'un texte) ; Kit › une liste par catégorie de numéros (livre 02) ; Kit › Papiers conseillés (une liste par groupe) ; Kit › Dans le livre (papiers) ; Kit › Mis de côté (papiers) ; Kit › Guides déclarés.
+  - Réglages › Différences (aperçu d'une sauvegarde) ; Réglages › Journal.
+  - À traiter › Quelque chose a échoué (forcée ouverte), Livres sans source (forcée ouverte, elle attend une décision), Changements (version papier), Passages « À COMPLÉTER », Numéros jamais vérifiés, Guides qui ne partent pas dans le kit, et la liste des tuiles « Sans nouvelles » / « À savoir » (liste de lignes).
+- Laissées telles quelles : navigation, grilles de tuiles (À traiter, Connexion), liste des livres de l'écran Kit (liste principale, chaque livre est déjà un accordéon), cases de l'essai du kit (choix d'un formulaire), les 3 étapes d'allumage de la liseuse, `<select>` ; `Services.svelte` et `FicheService.svelte` (copies du socle, à ne pas modifier ici ; grille de tuiles, listes inline).
+- Tests : `test_une_liste_de_plus_de_cinq_elements_est_repliee_puis_s_ouvre` (PC et iPhone : un 6e texte est créé, la liste « Textes » part repliée avec son nombre, s'ouvre au clic ; une liste de 3 reste ouverte ; le texte est supprimé ensuite).
+- **Jamais essayé sur la vraie installation** : l'affichage sur PC et iPhone réels.
+
 ## 2.8.0 — 13 décembre 2026 (contrat 4 : nombres « À traiter » lus par l'Anneau ; maison.py 0.12.0)
 - **Contrat 4 : nombres « À traiter » lus par l'Anneau ; maison.py 0.12.0** (socle 0.14.0). `app/maison.py` et `frontend/src/lib/services/AllerALaTuile.svelte` copiés du socle (ne pas les modifier ici).
 - Nouvelle route `GET /api/maison/a-traiter` (session du kit ou `ANNEAU_CLE`, jamais `MAISON_JETON`) : une entrée par tuile de l'écran qui attend une décision, calculée par `etat.tuiles` (le même calcul que l'écran, route `/api/etat`). Tuiles publiées : **Erreur**, **Livre à retirer ?**, **Kit à refabriquer**, **Liseuse pas à jour**, **Papier à réimprimer**, **Essai du kit**, **À compléter**, **Numéros à vérifier**, **Guides incomplets**, **Sans nouvelles**. « À savoir » n'est qu'une information : non publiée.

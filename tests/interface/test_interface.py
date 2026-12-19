@@ -239,6 +239,8 @@ def test_un_guide_sans_adresse_officielle_n_entre_pas(page):
 
 def test_un_lien_de_a_traiter_ouvre_le_bon_texte(page):
     tuile(page, "À compléter").click()
+    # plus de 5 passages : la liste part repliée, on l'ouvre (socle 0.15.0)
+    page.get_by_role("region", name="À compléter").locator("summary").first.click()
     page.get_by_role("region", name="À compléter").get_by_role("link").first.click()
     page.locator("textarea").wait_for()
     assert "À COMPLÉTER" in page.locator("textarea").input_value()
@@ -281,6 +283,7 @@ def test_restaurer_les_reglages(page):
     zone.get_by_role("button", name="Restaurer ces réglages").click()
     page.locator("#message-restaurer", has_text="restaurés").wait_for()
     assert page.get_by_label(re.compile("Recherche de la liseuse")).input_value() != avant
+    page.get_by_role("region", name="Journal").locator("summary").click()   # plus de 5 lignes : replié au départ
     assert "restaurés" in page.get_by_role("region", name="Journal").inner_text()
 
 
@@ -341,3 +344,31 @@ def test_papiers_conseilles_glisser_sur_une_ligne(page):
     ligne.dispatch_event("drop", {"dataTransfer": donnees})
     page.locator("#message-papiers", has_text="Justificatif de domicile").wait_for()
     assert ligne.inner_text().count("Justificatif-de-domicile") == avant + 1
+
+
+# ---------------------------------------------------------------- 2.9.0 : listes repliables (socle 0.15.0)
+
+def test_une_liste_de_plus_de_cinq_elements_est_repliee_puis_s_ouvre(page):
+    """Le jeu a 5 textes dans Procédures : on en crée un sixième, la liste « Textes » doit partir repliée."""
+    cree = page.evaluate("""async () => {
+        const r = await fetch('/api/textes', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                              body: JSON.stringify({titre: 'Sixieme essai', numero: 90})})
+        return (await r.json()).nom
+    }""")
+    try:
+        page.reload()
+        page.locator("#phrase").wait_for()
+        aller(page, "Kit")
+        page.get_by_role("button", name=re.compile("^Procédures")).click()
+        en_tete = page.locator("details[data-repliable] > summary", has_text="Textes").first
+        bloc = en_tete.locator("xpath=..")
+        en_tete.wait_for()
+        assert bloc.get_attribute("open") is None                     # plus de 5 : replié au départ
+        assert "6" in en_tete.inner_text()            # le nombre reste visible
+        en_tete.click()                               # un clic sur l'en-tête l'ouvre
+        page.get_by_role("list", name="Textes").wait_for()
+        assert "Sixieme essai" in page.get_by_role("list", name="Textes").inner_text()
+        # une liste de 5 éléments ou moins reste ouverte au départ
+        assert page.locator("details[data-repliable] > summary", has_text="Guides").locator("xpath=..").get_attribute("open") is not None
+    finally:
+        page.evaluate("async (n) => { await fetch('/api/textes/' + encodeURIComponent(n), {method: 'DELETE'}) }", cree)

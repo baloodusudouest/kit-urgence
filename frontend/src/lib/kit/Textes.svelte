@@ -4,6 +4,7 @@
   import { api } from '$lib/api.js'
   import { quand } from '$lib/format.js'
   import { Button } from '$lib/components/ui/button/index.js'
+  import Repliable from '$lib/components/Repliable.svelte'
 
   let { livre, textes, lectureSeule = false, onchange, onerreur, ouvrir = null } = $props()
   let t = $state(null)          // texte ouvert : { nom, contenu, versions }
@@ -14,6 +15,7 @@
   let aSupprimer = $state(false)
   let nouveau = $state({ titre: '', numero: 60 })
 
+  const duLivre = $derived(textes.filter((x) => x.livre === livre))
   const change = $derived(t !== null && brouillon !== t.contenu)
 
   async function essayer(faire) {
@@ -48,8 +50,9 @@
   onMount(() => { if (ouvrir && textes.some((x) => x.nom === ouvrir)) ouvrirTexte(ouvrir) })
 </script>
 
-<ul class="mt-3 divide-y" aria-label="Textes">
-  {#each textes.filter((x) => x.livre === livre) as x (x.nom)}
+<Repliable class="mt-3" titre="Textes" nombre={duLivre.length} ouvert={ouvrir && duLivre.some((x) => x.nom === ouvrir) ? true : undefined}>
+<ul class="divide-y" aria-label="Textes">
+  {#each duLivre as x (x.nom)}
     <li class="py-2">
       <button type="button" class="flex min-h-11 w-full items-center justify-between gap-3 text-left" aria-expanded={t?.nom === x.nom} onclick={() => ouvrirTexte(x.nom)}>
         <span class="font-medium">{x.titre}</span>
@@ -74,8 +77,8 @@
             {/if}
           </div>
           {#if t.versions.length}
-            <h4 class="etiquette mt-4">Versions gardées ({t.versions.length} sur 10 au plus)</h4>
-            <ul class="mt-1 divide-y" aria-label="Versions">
+            <Repliable class="mt-4" titre="Versions gardées" sousTitre="10 au plus" nombre={t.versions.length}>
+            <ul class="divide-y" aria-label="Versions">
               {#each t.versions as v (v.id)}
                 <li class="py-1.5">
                   <span class="flex flex-wrap items-center justify-between gap-2">
@@ -89,12 +92,14 @@
                 </li>
               {/each}
             </ul>
+            </Repliable>
           {/if}
         </div>
       {/if}
     </li>
   {/each}
 </ul>
+</Repliable>
 {#if message}<p class="mt-2 text-sm" role="status">{message}</p>{/if}
 
 {#if livre === '01'}

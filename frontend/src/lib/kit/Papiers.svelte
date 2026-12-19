@@ -7,6 +7,7 @@
   import { poids, jour } from '$lib/format.js'
   import { Button } from '$lib/components/ui/button/index.js'
   import Depot from './Depot.svelte'
+  import Repliable from '$lib/components/Repliable.svelte'
   import Check from '@lucide/svelte/icons/check'
 
   let { papiers, pieces = [], retires, lectureSeule = false, onchange, onerreur } = $props()
@@ -59,7 +60,7 @@
   <h3 class="etiquette mt-4">Papiers à toujours avoir sur soi</h3>
   <p class="mt-1 text-muted-foreground">Une copie de chacun : glisse le fichier sur sa ligne, ou touche « Déposer ». {concernees - aFaire} sur {concernees} dans le livre. Une ligne se coche toute seule quand un papier déposé porte son nom. Rien n'est obligatoire : écarte ce qui ne te concerne pas.</p>
   {#each groupes as g}
-    <h4 class="mt-3 text-sm font-medium text-muted-foreground">{g}</h4>
+    <Repliable class="mt-3" titre={g} nombre={pieces.filter((p) => p.groupe === g).length}>
     <ul class="divide-y" aria-label={'Papiers conseillés : ' + g}>
       {#each pieces.filter((p) => p.groupe === g) as p (p.cle)}
         <li class="ligne flex flex-wrap items-center justify-between gap-2 py-2" class:opacity-60={p.ecartee} class:survol={survol === p.cle}
@@ -87,11 +88,12 @@
         </li>
       {/each}
     </ul>
+    </Repliable>
   {/each}
-  <h3 class="etiquette mt-5">Dans le livre</h3>
 {/if}
 <p class="mt-3 text-muted-foreground">Dans l'ordre du livre. Les papiers ne s'affichent pas et ne se téléchargent pas ici : seul le livre chiffré sort.</p>
-<ol class="mt-2 divide-y" aria-label="Papiers">
+<Repliable class="mt-2" titre="Dans le livre" nombre={papiers.length}>
+<ol class="divide-y" aria-label="Papiers">
   {#each papiers as p, i (p.nom)}
     <li class="py-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -114,6 +116,7 @@
     </li>
   {:else}<li class="py-2 text-muted-foreground">Aucun papier déposé.</li>{/each}
 </ol>
+</Repliable>
 
 <div class="mt-3">
   <Depot nom="Déposer des papiers" multiple accepte={['.pdf', '.jpg', '.jpeg', '.png']} desactive={attente || lectureSeule}
@@ -124,9 +127,8 @@
 {#if message}<p class="mt-2 text-sm" role="status" id="message-papiers">{message}</p>{/if}
 
 {#if retires.length}
-  <h3 class="etiquette mt-5">Mis de côté ({retires.length})</h3>
-  <p class="mt-1 text-muted-foreground">Ces papiers ne sont plus dans le livre mais sont toujours sur le NAS.</p>
-  <ul class="mt-1 divide-y" aria-label="Papiers mis de côté">
+  <Repliable class="mt-5" titre="Mis de côté" sousTitre="Plus dans le livre, toujours sur le NAS" nombre={retires.length}>
+  <ul class="divide-y" aria-label="Papiers mis de côté">
     {#each retires as r (r.id)}
       <li class="flex flex-wrap items-center justify-between gap-2 py-2">
         <span class="min-w-0 break-all">{r.nom} <span class="text-muted-foreground">· retiré le {jour(r.retire_le)}</span></span>
@@ -143,6 +145,7 @@
       </li>
     {/each}
   </ul>
+  </Repliable>
   <p class="mt-1 text-sm text-muted-foreground">Effacer supprime le fichier du dossier du kit. La corbeille du NAS et les sauvegardes peuvent en garder une copie.</p>
 {/if}
 

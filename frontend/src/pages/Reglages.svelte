@@ -5,6 +5,7 @@
   import { api } from '$lib/api.js'
   import { quand } from '$lib/format.js'
   import { Button } from '$lib/components/ui/button/index.js'
+  import Repliable from '$lib/components/Repliable.svelte'
 
   let { deconnecter, ondeconnecte } = $props()
   let d = $state(null)
@@ -103,7 +104,8 @@
         {/if}
       </div>
       {#if apercu?.differences.length}
-        <ul class="mt-3 divide-y text-sm" aria-label="Différences">
+        <Repliable class="mt-3" titre="Différences" nombre={apercu.differences.length}>
+        <ul class="divide-y text-sm" aria-label="Différences">
           {#each apercu.differences as x}
             <li class="flex flex-wrap justify-between gap-x-4 py-1.5">
               <span>{NOMS[x.cle] || x.cle}</span>
@@ -111,6 +113,7 @@
             </li>
           {/each}
         </ul>
+        </Repliable>
         <div class="mt-3"><Button onclick={restaurer} disabled={rattente || d.lecture_seule}>Restaurer ces réglages</Button></div>
       {/if}
     {/if}
@@ -128,13 +131,14 @@
     </p>
   </section>
 
-  <section class="mt-4 rounded-2xl border bg-card p-5" aria-label="Journal">
-    <h2 class="text-lg font-semibold">Journal</h2>
-    <ul class="mt-2 divide-y text-sm">
+  <section class="mt-4" aria-label="Journal">
+    <Repliable titre="Journal" nombre={d.journal.length}>
+    <ul class="divide-y text-sm">
       {#each d.journal as l}
         <li class="flex flex-wrap justify-between gap-x-4 py-1.5"><span>{l.quoi}</span><span class="text-muted-foreground">{quand(l.le)} · {l.par}</span></li>
       {:else}<li class="py-1.5 text-muted-foreground">Rien pour l'instant.</li>{/each}
     </ul>
+    </Repliable>
   </section>
 
   <p class="mt-6 flex items-center justify-between gap-3 text-sm text-muted-foreground">

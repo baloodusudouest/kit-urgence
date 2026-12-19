@@ -4,6 +4,7 @@
   import { api } from '$lib/api.js'
   import { Button } from '$lib/components/ui/button/index.js'
   import Depot from './Depot.svelte'
+  import Repliable from '$lib/components/Repliable.svelte'
 
   let { guides, lectureSeule = false, onchange, onerreur } = $props()
   const VIDE = { titre: '', editeur: '', url: '', date: '', langue: 'fr' }
@@ -30,7 +31,8 @@
   const champ = 'h-10 rounded-lg border border-input bg-background px-3 outline-none focus:border-ring'
 </script>
 
-<ul class="mt-2 divide-y text-sm" aria-label="Guides">
+<Repliable class="mt-2" titre="Guides déclarés" nombre={guides.length}>
+<ul class="divide-y text-sm" aria-label="Guides">
   {#each guides as g (g.indice)}
     <li class="py-2">
       <div class="flex flex-wrap items-start justify-between gap-2">
@@ -63,6 +65,7 @@
     </li>
   {:else}<li class="py-2 text-muted-foreground">Aucun guide déclaré.</li>{/each}
 </ul>
+</Repliable>
 {#if edition?.indice === null}{@render formulaire()}
 {:else}<div class="mt-2"><Button variant="outline" onclick={() => { edition = { indice: null, ...VIDE }; fichier = null }} disabled={lectureSeule}>Ajouter un guide</Button></div>{/if}
 {#if attente}<p class="mt-2 text-sm text-muted-foreground">En cours…</p>{/if}
