@@ -6,12 +6,15 @@
   import Lock from '@lucide/svelte/icons/lock'
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert'
   import { api } from '$lib/api.js'
-  import { quand, poids, lienLivre } from '$lib/format.js'
+  import { poids, lienLivre } from '$lib/format.js'
+  import { dateHeure } from '$lib/dates.ts'
+  import { rafraichir } from '$lib/rafraichir.svelte.js'
   import { Button } from '$lib/components/ui/button/index.js'
   import Textes from '$lib/kit/Textes.svelte'
   import Numeros from '$lib/kit/Numeros.svelte'
   import Papiers from '$lib/kit/Papiers.svelte'
   import Guides from '$lib/kit/Guides.svelte'
+  import Attente from '$lib/components/Attente.svelte'
   import Repliable from '$lib/components/Repliable.svelte'
 
   let { lectureSeule = false, ondeconnecte, cible = [] } = $props()
@@ -21,10 +24,15 @@
   let attente = $state('')
 
   const refus = (e) => { if (e.statut === 401) ondeconnecte?.(); else message = e.message }
-  async function lire() { try { d = await api.get('/api/livres') } catch (e) { refus(e) } }
+  let phrase = $state('')           // l'état du kit en une phrase (la même que celle de l'Anneau)
+  async function lire() {
+    try { d = await api.get('/api/livres') } catch (e) { refus(e) }
+    try { phrase = (await api.get('/api/etat')).phrase } catch { /* la phrase se tait */ }
+    rafraichir()
+  }
   async function geste(nom, chemin, dit) {
     attente = nom; message = ''
-    try { await api.post(chemin); message = dit; await lire() } catch (e) { refus(e) }
+    try { await api.post(chemin, {}); message = dit; await lire() } catch (e) { refus(e) }
     attente = ''
   }
   // Adresse « #/kit/02 » ou « #/kit/01/10-electricite.md » : le livre (et le texte) s'ouvrent tout seuls
@@ -38,53 +46,54 @@
 </script>
 
 <header class="mb-5">
-  <p class="etiquette">Kit d'urgence</p>
   <h1 class="titre">Kit</h1>
+  {#if phrase}<p class="mt-2 text-courant text-muted-foreground" id="phrase">{phrase}</p>{/if}
 </header>
 
 <section class="mb-5 grid gap-3 md:grid-cols-2" aria-label="Fabriquer et livrer">
   <div class="rounded-2xl border bg-card p-4">
     <Button variant="outline" onclick={() => geste('fabriquer', '/api/generer', 'Livres refaits là où il le fallait.')} disabled={!!attente}>{attente === 'fabriquer' ? 'Fabrication…' : 'Fabriquer'}</Button>
-    <p class="mt-2 text-sm text-muted-foreground">Refait, sur le NAS, les livres dont une source a changé. Chaque livre est rouvert pour vérifier qu'il se lit.</p>
+    <p class="mt-2 text-secondaire text-muted-foreground">Refait, sur le NAS, les livres dont une source a changé. Chaque livre est rouvert pour vérifier qu'il se lit.</p>
   </div>
   <div class="rounded-2xl border bg-card p-4">
     <Button onclick={() => geste('livrer', '/api/livrer', 'Livraison faite et vérifiée.')} disabled={!!attente || lectureSeule}>{attente === 'livrer' ? 'Livraison…' : 'Livrer'}</Button>
-    <p class="mt-2 text-sm text-muted-foreground">Envoie les livres sur la liseuse, puis relit chacun là-bas. Elle doit être allumée, KOReader ouvert.</p>
+    <p class="mt-2 text-secondaire text-muted-foreground">Envoie les livres sur la liseuse, puis relit chacun là-bas. Elle doit être allumée, KOReader ouvert.</p>
+    {#if lectureSeule}<p class="mt-1 text-secondaire text-muted-foreground">Lecture seule : rien n'est écrit.</p>{/if}
   </div>
 </section>
-{#if message}<p class="mb-4 text-sm" role="status" id="message">{message}</p>{/if}
+{#if message}<p class="mb-4 text-secondaire" role="status" id="message">{message}</p>{/if}
 
 {#if !d}
-  <p class="text-sm text-muted-foreground">Lecture…</p>
+  <Attente forme="liste" nombre={4} libelle="Lecture des livres…" />
 {:else}
   <ul class="space-y-3" aria-label="Livres">
     {#each d.livres as l (l.fichier)}
       <li class="rounded-2xl border bg-card">
-        <button type="button" class="flex w-full items-center gap-4 p-4 text-left" aria-expanded={ouvert === l.fichier}
+        <Button variant="ghost" class="h-auto w-full justify-start gap-4 rounded-2xl border-transparent p-4 text-left whitespace-normal" aria-expanded={ouvert === l.fichier}
                 onclick={() => (ouvert = ouvert === l.fichier ? null : l.fichier)}>
           <span class="tranche w-16 flex-none" aria-hidden="true">{l.numero}</span>
           <span class="min-w-0 flex-1">
-            <span class="flex items-center gap-2 text-lg font-semibold leading-tight">{l.titre}
+            <span class="flex items-center gap-2 text-intertitre font-semibold leading-tight">{l.titre}
               {#if l.chiffre}<Lock class="size-4 text-muted-foreground" aria-label="chiffré" />{/if}</span>
-            <span class="block text-sm text-muted-foreground">{l.quoi}</span>
-            {#if !l.present && !l.papier}<span class="mt-1 block text-sm font-medium">{l.attente || 'Pas encore fabriqué'}</span>{/if}
-            {#if l.avertissement}<span class="mt-1 flex items-center gap-1.5 text-sm font-medium"><TriangleAlert class="size-4" aria-hidden="true" />{l.avertissement}</span>{/if}
-            {#if l.echec}<span class="mt-1 flex items-center gap-1.5 text-sm font-medium"><TriangleAlert class="size-4" aria-hidden="true" />Dernière fabrication refusée : {l.echec}</span>{/if}
-            {#if l.va_disparaitre}<span class="mt-1 flex items-center gap-1.5 text-sm font-medium"><TriangleAlert class="size-4" aria-hidden="true" />N'a plus de source : voir « À traiter »</span>{/if}
+            <span class="block text-secondaire text-muted-foreground">{l.quoi}</span>
+            {#if !l.present && !l.papier}<span class="mt-1 block text-secondaire font-medium">{l.attente || 'Pas encore fabriqué'}</span>{/if}
+            {#if l.avertissement}<span class="mt-1 flex items-center gap-1.5 text-secondaire font-medium"><TriangleAlert class="size-4" aria-hidden="true" />{l.avertissement}</span>{/if}
+            {#if l.echec}<span class="mt-1 flex items-center gap-1.5 text-secondaire font-medium"><TriangleAlert class="size-4" aria-hidden="true" />Dernière fabrication refusée : {l.echec}</span>{/if}
+            {#if l.va_disparaitre}<span class="mt-1 flex items-center gap-1.5 text-secondaire font-medium"><TriangleAlert class="size-4" aria-hidden="true" />N'a plus de source : voir « À traiter »</span>{/if}
           </span>
-        </button>
+        </Button>
         {#if ouvert === l.fichier}
-          <div class="border-t px-4 py-4 text-sm">
+          <div class="border-t px-4 py-4 text-secondaire">
             <p class="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
-              <span>{l.present ? `Fabriqué le ${quand(l.fabrique_le)} · ${poids(l.poids)}` : (l.attente || 'Pas encore fabriqué')}</span>
-              {#if l.present}<a class="inline-flex h-9 items-center rounded-md border px-4 font-medium text-foreground hover:bg-accent" href={lienLivre(l.fichier)} download>Télécharger{l.chiffre ? ' (chiffré)' : ''}</a>{/if}
+              <span>{l.present ? `Fabriqué le ${dateHeure(l.fabrique_le)} · ${poids(l.poids)}` : (l.attente || 'Pas encore fabriqué')}</span>
+              {#if l.present}<Button variant="outline" href={lienLivre(l.fichier)} download>Télécharger{l.chiffre ? ' (chiffré)' : ''}</Button>{/if}
             </p>
 
             {#if l.numero === '00' || l.numero === '01'}
               <Textes livre={l.numero} textes={d.textes} {lectureSeule} onchange={lire} onerreur={refus} ouvrir={cible[0] === l.numero ? cible[1] : null} />
 
             {:else if l.numero === '02'}
-              <p class="mt-3 text-muted-foreground">Les contacts viennent de carnet (groupe Urgence), reçus le {quand(d.recus_le)}. Ils se modifient dans carnet.</p>
+              <p class="mt-3 text-muted-foreground">Les contacts viennent de carnet (groupe Urgence), reçus le {d.recus_le ? dateHeure(d.recus_le) : 'jamais'}. Ils se modifient dans carnet.</p>
               <Repliable class="mt-2" titre="Contacts" nombre={d.contacts.length}>
               <ul class="divide-y" aria-label="Contacts">
                 {#each d.contacts as c}
@@ -110,8 +119,8 @@
   </ul>
 
   <section id="guides" class="mt-5 rounded-2xl border bg-card p-5" aria-label="Guides officiels">
-    <h2 class="flex items-baseline gap-3"><span class="tranche text-3xl" aria-hidden="true">04</span><span class="text-lg font-semibold">Guides officiels</span></h2>
-    <p class="mt-1 text-sm text-muted-foreground">Copiés sans modification. Un guide ne part dans le kit que s'il a son fichier, son éditeur et son adresse officielle.</p>
+    <h2 class="flex items-baseline gap-3"><span class="tranche" aria-hidden="true">04</span><span class="text-intertitre font-semibold">Guides officiels</span></h2>
+    <p class="mt-1 text-secondaire text-muted-foreground">Copiés sans modification. Un guide ne part dans le kit que s'il a son fichier, son éditeur et son adresse officielle.</p>
     <Guides guides={d.guides} {lectureSeule} onchange={lire} onerreur={refus} />
   </section>
 {/if}

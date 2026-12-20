@@ -13,7 +13,7 @@ Générateur d'un **kit d'urgence numérique** pour liseuse : il prépare sur un
 
 ## Interface (depuis la 2.0.0)
 
-`http://<IP_DU_NAS>:8095`, derrière le mot de passe commun. Quatre écrans : **À traiter** (ce qui manque pour que le kit soit bon), **Kit** (les livres, ce qu'ils contiennent, leur téléchargement), **Connexion** (liseuse, carnet, Home Assistant) et **Réglages**. Le format est celui des autres applis ; la couleur est le rouge brique.
+`http://<IP_DU_NAS>:8095`, derrière le mot de passe commun. Quatre écrans : **À traiter** (ce qui manque pour que le kit soit bon), **Kit** (les livres, ce qu'ils contiennent, leur téléchargement), **Connexion** (liseuse, carnet, Home Assistant) et **Réglages**. Le format est celui des autres applis ; la couleur est l'olive kaki.
 
 Trois garde-fous : chaque livre fabriqué est rouvert avant de remplacer l'ancien ; le kit ne retire jamais seul un livre de la liseuse ; un essai en vrai, liseuse en main, est demandé tous les six mois.
 
@@ -32,8 +32,8 @@ Le conteneur adopte automatiquement le propriétaire du dossier de données : au
 Le workflow `.github/workflows/docker.yml` lance les tests puis publie `ghcr.io/<propriétaire>/kit-urgence:<version>` à chaque push sur `main` (linux/amd64). Depuis la 2.0.0 il n'y a plus d'étiquette `latest` : la stack choisit `KIT_VERSION`.
 
 ### 2. Dossiers sur le NAS
-- Un dossier de données, par exemple `/volume1/homes/<utilisateur>/kit-urgence`, rempli automatiquement au premier démarrage avec des modèles (jamais écrasés ensuite).
-- Un dossier d'état hors de tout partage réseau, par exemple `/volume1/docker/kit-urgence/state`.
+- Un dossier de données, par exemple `<dossier-de-donnees>/kit-urgence`, rempli automatiquement au premier démarrage avec des modèles (jamais écrasés ensuite).
+- Un dossier d'état hors de tout partage réseau, par exemple `<dossier-d-etat>/kit-urgence/state`.
 
 ### 3. Service Docker
 Ajouter le service de `docker-compose.yml` à la stack et renseigner les variables de `.env.example` :

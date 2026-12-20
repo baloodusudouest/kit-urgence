@@ -261,10 +261,22 @@ def numero_verifie(cat: int, indice: int) -> None:
     _ecrire_yaml(NUMEROS, donnees)
 
 
-def supprimer_numero(cat: int, indice: int) -> None:
+def supprimer_numero(cat: int, indice: int) -> dict:
+    """Rend de quoi le remettre (Journal annulable, 2.10.0) : la ligne retirée et la taille de la liste après."""
     donnees = _lire_yaml(NUMEROS)
-    _, liste, _ = _numero(donnees, cat, indice)
+    _, liste, ligne = _numero(donnees, cat, indice)
     del liste[indice]
+    _ecrire_yaml(NUMEROS, donnees)
+    return {"cat": cat, "indice": indice, "ligne": ligne, "longueur": len(liste)}
+
+
+def remettre_numero(cat: int, indice: int, ligne: dict, longueur: int) -> None:
+    """Défait `supprimer_numero`, seulement si la liste n'a pas bougé depuis (même taille) : sinon Refus."""
+    donnees = _lire_yaml(NUMEROS)
+    _, liste, _ = _numero(donnees, cat)
+    if len(liste) != longueur or not 0 <= indice <= len(liste):
+        raise Refus("La liste de numéros a changé depuis : rien n'a été remis.", 409)
+    liste.insert(indice, ligne)
     _ecrire_yaml(NUMEROS, donnees)
 
 
@@ -343,16 +355,37 @@ def joindre_guide(indice: int, nom: str, contenu: bytes) -> None:
         _ecrire_yaml(GUIDES_YAML, donnees)
 
 
-def retirer_guide(indice: int) -> None:
+def retirer_guide(indice: int) -> dict:
+    """Rend de quoi le remettre (Journal annulable, 2.10.0) : la fiche, sa place, et le nom du fichier mis de côté."""
     donnees = _lire_yaml(GUIDES_YAML)
     guide = _guide(donnees, indice)
     fichier = GUIDES / str(guide.get("fichier") or "")
     exiger_ecriture("dans les sources du kit")
+    mis_de_cote = None
     if guide.get("fichier") and fichier.is_file() and fichier.parent == GUIDES:
         cote = RETIRES / "guides"
         cote.mkdir(parents=True, exist_ok=True)
-        fichier.replace(cote / f"{_horodatage()}--{fichier.name}")
+        mis_de_cote = f"{_horodatage()}--{fichier.name}"
+        fichier.replace(cote / mis_de_cote)
     donnees["guides"].remove(guide)
+    _ecrire_yaml(GUIDES_YAML, donnees)
+    return {"fiche": guide, "indice": indice, "mis_de_cote": mis_de_cote, "longueur": len(donnees["guides"])}
+
+
+def remettre_guide(fiche: dict, indice: int, mis_de_cote: str | None, longueur: int) -> None:
+    """Défait `retirer_guide`, seulement si la liste des guides n'a pas bougé depuis ; remet le fichier à sa place."""
+    exiger_ecriture("dans les sources du kit")
+    donnees = _lire_yaml(GUIDES_YAML)
+    liste = donnees.setdefault("guides", [])
+    if len(liste) != longueur or not 0 <= indice <= len(liste):
+        raise Refus("La liste des guides a changé depuis : rien n'a été remis.", 409)
+    if mis_de_cote:
+        source = RETIRES / "guides" / mis_de_cote
+        cible = GUIDES / str(fiche.get("fichier") or "")
+        if not source.is_file() or cible.exists():
+            raise Refus("Le fichier de ce guide n'est plus là où il avait été mis de côté : rien n'a été remis.", 409)
+        source.replace(cible)
+    liste.insert(indice, fiche)
     _ecrire_yaml(GUIDES_YAML, donnees)
 
 
@@ -488,13 +521,16 @@ def renommer_papier(nom: str, nouveau: str) -> str:
     return final
 
 
-def retirer_papier(nom: str) -> None:
-    """Mis de côté, hors du dossier des papiers : il ne repart pas dans le livre, et peut être remis."""
+def retirer_papier(nom: str) -> str:
+    """Mis de côté, hors du dossier des papiers : il ne repart pas dans le livre, et peut être remis. Rend son identifiant de
+    « mis de côté » (une date, jamais le nom : le Journal ne garde aucun nom de papier)."""
     chemin = _papier(nom)
     exiger_ecriture("dans les sources du kit")
     cote = RETIRES / "papiers"
     cote.mkdir(parents=True, exist_ok=True)
-    chemin.replace(cote / f"{_horodatage()}--{chemin.name}")
+    ident = _horodatage()
+    chemin.replace(cote / f"{ident}--{chemin.name}")
+    return ident
 
 
 def papiers_retires() -> list[dict]:
@@ -573,6 +609,10 @@ def enregistrer_reglages(corps: dict) -> None:
 
 def _enregistrer_reglages(corps: dict, liseuse: dict) -> None:
     donnees = _lire_yaml(CONFIG)
+    # 2.10.0 (K6) : chaque bloc de l'écran n'envoie que ses clés ; ce qui manque se complète ici, depuis le fichier
+    actuel = donnees.get("kindle") or {}
+    liseuse = {**{k: actuel[k] for k in ("host", "port", "dossier") if k in actuel}, **liseuse}
+    corps = {**{k: donnees[k] for k in ("titre_foyer", "scrutation_secondes") if k in donnees}, **corps}
     hote = _champ(_texte_simple(liseuse.get("host"), "L'adresse de la liseuse"), "l'adresse de la liseuse", 100,
                   vide_admis=True)
     if hote and not re.match(r"^[A-Za-z0-9][A-Za-z0-9.-]*$", hote):
@@ -591,7 +631,8 @@ def _enregistrer_reglages(corps: dict, liseuse: dict) -> None:
     if not re.match(r"^/[A-Za-z0-9._/ -]+$", dossier) or ".." in dossier or not dossier_dedie(dossier):
         raise Refus("Le dossier sur la liseuse est un chemin complet d'au moins deux niveaux, par exemple "
                     "/mnt/us/documents/Urgence : la livraison y efface les livres qui ne sont plus dans le kit.")
-    utilisateur = _champ(liseuse.get("user") or "root", "l'utilisateur", 40)
+    # 2.10.0 : l'utilisateur de la connexion SSH ne sort plus du serveur (charte § 3.9) : absent du corps, il reste celui du fichier
+    utilisateur = _champ(liseuse.get("user") or (donnees.get("kindle") or {}).get("user") or "root", "l'utilisateur", 40)
     if not re.match(r"^[a-z_][a-z0-9_-]*$", utilisateur):
         raise Refus("Utilisateur invalide.")
     donnees["titre_foyer"] = _champ(corps.get("titre_foyer"), "le nom du foyer", 80)

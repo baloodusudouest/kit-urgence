@@ -1,20 +1,29 @@
 <script>
-  // Kit d'urgence : rail à gauche sur PC, barre d'icônes collée en bas sur iPhone (format commun).
+  // Navigation commune aux applis (socle 0.17.0, format.md § 1) : rail à gauche sur PC (l'icône de l'appli, son nom, la version
+  // en bas), barre d'icônes collée en bas sur iPhone (lib/components/Rail.svelte). Entrées, dans cet ordre : « À traiter » en
+  // premier (avec son nombre), « Kit » (l'écran de travail), puis « Connexion » et « Réglages » en dernier.
+  // L'appli s'ouvre sur son Kit (ECRAN_PRINCIPAL, lib/config.js) quand l'adresse est vide ; une adresse précise ouvre
+  // toujours l'écran demandé (« #/a-traiter?tuile=… » : contrat 4, l'Anneau ; « #/kit/02 » : le livre 02).
   import { onMount } from 'svelte'
   import { fly } from 'svelte/transition'
-  import LayoutGrid from '@lucide/svelte/icons/layout-grid'
+  import ListTodo from '@lucide/svelte/icons/list-todo'
   import LibraryBig from '@lucide/svelte/icons/library-big'
   import Network from '@lucide/svelte/icons/network'
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import { api } from '$lib/api.js'
+  import { NOM_APPLI, ICONE_APPLI, ECRAN_PRINCIPAL } from '$lib/config.js'
+  import { maj } from '$lib/rafraichir.svelte.js'
+  import Rail from '$lib/components/Rail.svelte'
+  import Changelog from '$lib/components/Changelog.svelte'
   import Connexion from './pages/Connexion.svelte'
   import ATraiter from './pages/ATraiter.svelte'
   import Kit from './pages/Kit.svelte'
-  import Services from '$lib/services/Services.svelte'   // 2.7.0 : écran commun (contrat 3, socle 0.11.0)
+  import EcranConnexion from './pages/EcranConnexion.svelte'
   import Reglages from './pages/Reglages.svelte'
 
+  // Menu : À traiter, puis le travail de l'appli, puis Connexion et Réglages
   const onglets = [
-    { page: 'a-traiter', nom: 'À traiter', icone: LayoutGrid },
+    { page: 'a-traiter', nom: 'À traiter', icone: ListTodo },
     { page: 'kit', nom: 'Kit', icone: LibraryBig },
     { page: 'connexion', nom: 'Connexion', icone: Network },
     { page: 'reglages', nom: 'Réglages', icone: SlidersHorizontal },
@@ -24,30 +33,41 @@
   let session = $state({ version: '', lecture_seule: false, lecture_seule_origine: '' })
   let page = $state(lirePage())
   let cible = $state(lireCible())   // ce qui suit la page dans l'adresse : « #/kit/02 » ouvre le livre 02
-  let attente = $state(0) // nombre de choses à traiter, montré sur l'onglet
+  let aTraiter = $state(0)          // le nombre de « À traiter » : celui de l'écran (/api/etat), le même que celui de l'Anneau
+  let changelog = $state(false)
+  let retourFocus = $state(null)
+  function ouvrirChangelog() { retourFocus = document.activeElement; changelog = true }
 
-  // 2.8.0 (contrat 4) : ce qui suit « ? » n'est pas la route (« #/a-traiter?tuile=erreur » ouvre « À traiter »).
+  // Ce qui suit « ? » n'est pas la route (« #/a-traiter?tuile=erreur » ouvre « À traiter »).
   function coupe(hash) {
     return hash.split('?')[0].replace('#/', '')
   }
-
+  // Adresse vide : écran principal. Adresse inconnue : réécrite vers l'écran principal (l'adresse affichée dit vrai).
   function lirePage() {
     const p = coupe(location.hash).split('/')[0]
-    return onglets.some((o) => o.page === p) ? p : 'a-traiter'
+    if (onglets.some((o) => o.page === p)) return p
+    if (p) history.replaceState(null, '', '#/' + ECRAN_PRINCIPAL)
+    return ECRAN_PRINCIPAL
   }
-
   function lireCible() {
     return coupe(location.hash).split('/').slice(1).map(decodeURIComponent)
   }
+
+  const entrees = $derived(onglets.map((o) => (o.page === 'a-traiter' && aTraiter > 0 ? { ...o, compteur: aTraiter } : o)))
 
   async function verifier() {
     try {
       const s = await api.get('/api/session')
       session = s
       connecte = s.connecte
+      if (connecte) lireATraiter()
     } catch {
       connecte = false
     }
+  }
+
+  async function lireATraiter() {
+    try { aTraiter = (await api.get('/api/etat')).total ?? 0 } catch { /* le compteur se tait */ }
   }
 
   async function deconnecter() {
@@ -57,7 +77,7 @@
 
   const sortir = () => (connecte = false)
 
-  // 2.7.0 : « Livrer », geste de la fiche Liseuse (route existante). Une erreur (401 compris) remonte à la fiche.
+  // « Livrer », geste de la fiche Liseuse (route existante). Une erreur (401 compris) remonte à la fiche.
   async function geste(service, g) {
     if (service.id !== 'liseuse' || g.id !== 'livrer') return ''
     try {
@@ -68,7 +88,14 @@
     }
     return 'Livraison faite et vérifiée.'
   }
-  onMount(verifier)
+
+  onMount(() => {
+    verifier()
+    const id = setInterval(() => { if (connecte) lireATraiter() }, 60000)
+    return () => clearInterval(id)
+  })
+  // Un geste (livraison, fabrication, « J'accepte »…) change le nombre du rail
+  $effect(() => { maj.n; if (connecte) lireATraiter() })
 </script>
 
 <svelte:window onhashchange={() => { page = lirePage(); cible = lireCible() }} />
@@ -76,39 +103,16 @@
 {#if connecte === false}
   <Connexion onconnecte={verifier} />
 {:else if connecte}
-  <div class="md:pl-52">
-    <nav
-      aria-label="Sections"
-      class="fixed inset-x-0 bottom-0 z-20 flex items-center justify-around gap-1 border-t bg-card/95 px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-md
-             md:inset-y-0 md:left-0 md:right-auto md:justify-start md:w-52 md:translate-x-0 md:flex-col md:items-stretch md:gap-1 md:rounded-none md:border-0 md:border-r md:bg-transparent md:p-4 md:shadow-none md:backdrop-blur-none"
-    >
-      <span class="mb-4 hidden px-2 text-xl font-light tracking-tight md:block">Kit d'urgence</span>
-      {#each onglets as o}
-        {@const Icone = o.icone}
-        <a
-          href={'#/' + o.page}
-          aria-label={o.page === 'a-traiter' && attente ? `${o.nom}, ${attente}` : o.nom}
-          aria-current={page === o.page ? 'page' : undefined}
-          class="relative flex h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-muted-foreground transition-colors
-                 hover:text-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background
-                 md:h-10 md:rounded-lg md:px-3 md:aria-[current=page]:bg-secondary md:aria-[current=page]:text-foreground"
-        >
-          <Icone class="size-[1.15rem]" aria-hidden="true" />
-          <span class="sr-only md:not-sr-only">{o.nom}</span>
-          {#if o.page === 'a-traiter' && attente}
-            <span class="absolute -top-0.5 right-1 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-[0.7rem] font-semibold text-primary-foreground
-                         md:static md:ml-auto" aria-hidden="true">{attente}</span>
-          {/if}
-        </a>
-      {/each}
-    </nav>
+  <!-- Modale ouverte : tout le reste est inerte -->
+  <div class="md:pl-52" inert={changelog}>
+    <Rail nom={NOM_APPLI} icone={ICONE_APPLI} {entrees} liens={[]} {page} version={session.version} onversion={ouvrirChangelog} />
 
     <main
       class="mx-auto max-w-4xl px-[max(1rem,env(safe-area-inset-left))] pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:pt-8 md:pb-10"
     >
       {#if session.lecture_seule}
-        <p class="mb-4 rounded-xl border border-primary/50 px-4 py-2 text-sm" role="status">
-          Mode lecture seule{session.lecture_seule_origine === 'maison' ? ' pour toute la maison' : ''} : le kit fabrique ses livres mais n'écrit ni sur la liseuse ni dans ses sources.
+        <p class="mb-4 rounded-xl border border-primary/50 px-4 py-2 text-secondaire" role="status">
+          Lecture seule : rien n'est écrit{session.lecture_seule_origine === 'maison' ? ' (pour toute la maison)' : ''}. Le kit fabrique ses livres mais n'écrit ni sur la liseuse ni dans ses sources.
         </p>
       {/if}
       {#key page + '/' + cible.join('/')}
@@ -116,14 +120,15 @@
           {#if page === 'kit'}
             <Kit lectureSeule={session.lecture_seule} ondeconnecte={sortir} {cible} />
           {:else if page === 'connexion'}
-            <Services etiquette="Kit d'urgence" lectureSeule={session.lecture_seule} ondeconnecte={sortir} ongeste={geste} />
+            <EcranConnexion lectureSeule={session.lecture_seule} ondeconnecte={sortir} ongeste={geste} />
           {:else if page === 'reglages'}
-            <Reglages {deconnecter} ondeconnecte={sortir} />
+            <Reglages {session} {deconnecter} ondeconnecte={sortir} onversion={ouvrirChangelog} />
           {:else}
-            <ATraiter lectureSeule={session.lecture_seule} ondeconnecte={sortir} oncompte={(n) => (attente = n)} />
+            <ATraiter lectureSeule={session.lecture_seule} ondeconnecte={sortir} oncompte={(n) => (aTraiter = n)} />
           {/if}
         </div>
       {/key}
     </main>
   </div>
+  <Changelog ouvert={changelog} retour={retourFocus} onferme={() => (changelog = false)} />
 {/if}

@@ -70,7 +70,7 @@ def test_lecture_seule_refuse_toutes_les_ecritures_deux_fois(ecran, jeu, monkeyp
         ecrits.deposer_papier("b.png", PNG)
     apres = {p: p.read_bytes() for p in (jeu / "data").rglob("*") if p.is_file() and "output" not in p.parts}
     assert apres == avant
-    assert not any("modifié" in l["quoi"] or "déposé" in l["quoi"] for l in ecran.get("/api/reglages").json()["journal"])
+    assert not any("modifié" in l["phrase"] or "déposé" in l["phrase"] for l in ecran.get("/api/journal").json()["lignes"])
 
 
 def test_les_reglages_sont_refuses_en_lecture_seule(ecran, jeu, monkeypatch):
@@ -172,7 +172,7 @@ def test_deposer_un_papier_le_range_a_la_fin_sans_rien_ecraser(ecran, jeu):
     d = ecran.put("/api/papiers", params={"nom": "../../config/config.png"}, content=PNG).json()
     assert noms(d)[-1] == "03-config.png" and (jeu / "data" / "papiers" / "03-config.png").exists()
     assert "titre_foyer" in (jeu / "data" / "config" / "config.yaml").read_text(encoding="utf-8")
-    journal = str(ecran.get("/api/reglages").json()["journal"])
+    journal = str(ecran.get("/api/journal").json()["lignes"])
     assert "Un papier déposé" in journal and "Passeport" not in journal           # jamais de nom de papier
     ecran.post("/api/generer")
     assert generate.NOM_05 in ecran.get("/status").json()["livres"] and "Passeport" not in str(ecran.get("/status").json())
@@ -194,7 +194,7 @@ def test_papiers_conseilles_deposer_reconnaitre_ecarter(ecran, jeu):
     d = ecran.post("/api/papiers/conseille", json={"cle": "animaux", "ecartee": False}).json()
     assert not {x["cle"]: x for x in d["pieces"]}["animaux"]["ecartee"]
     assert ecran.post("/api/papiers/conseille", json={"cle": "x", "ecartee": True}).status_code == 404
-    journal = str(ecran.get("/api/reglages").json()["journal"])
+    journal = str(ecran.get("/api/journal").json()["lignes"])
     assert "identite" not in journal.lower() and "passeport" not in journal.lower()
 
 

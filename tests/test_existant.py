@@ -63,7 +63,7 @@ def test_sans_mot_de_passe_les_papiers_ne_sortent_pas_en_clair(jeu, monkeypatch)
     monkeypatch.setenv("PAPIERS_PASSWORD", "")
     etat = generate.generer(config.load())
     assert generate.NOM_05 not in etat["livres"]
-    assert any("PAPIERS_PASSWORD" in a for a in etat["avertissements"])
+    assert any("absent de la stack" in a for a in etat["avertissements"])
 
 
 def test_la_livraison_depose_et_verifie(liseuse, jeu):

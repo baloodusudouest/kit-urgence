@@ -38,6 +38,7 @@ RUN pip install --no-cache-dir /wheels/* && rm -rf /wheels
 
 WORKDIR /app
 COPY app ./app
+COPY CHANGELOG.md ./CHANGELOG.md
 COPY --from=interface /app/static ./app/static
 COPY assets ./assets
 COPY seed ./seed

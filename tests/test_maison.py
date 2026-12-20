@@ -131,7 +131,6 @@ def test_adresse_de_carnet_par_l_annuaire_seul(ecran, monkeypatch):
     c = ecran.get("/api/livres").json()
     assert c["carnet"] == "http://nas.exemple:8096"
     assert c["contacts"][0]["carnet"] == "http://nas.exemple:8096/#/contacts/uid-voisine"
-    assert ecran.get("/api/connexions").json()["carnet"]["url"] == "http://nas.exemple:8096"
     # page ouverte par Tailscale : l'adresse privée
     prive = ecran.get("/api/livres", headers={"Host": "nas.exemple.ts.net:8095"}).json()
     assert prive["carnet"] == "https://nas.exemple.ts.net:8096"
@@ -210,9 +209,9 @@ def test_restaurer_dates_differences_application(ecran, monkeypatch):
     assert r.status_code == 200
     d = r.json()
     assert d["titre_foyer"] == "Maison du Verger" and d["scrutation_secondes"] == 300
-    assert d["liseuse"]["user"] == "root"                              # l'utilisateur SSH n'a pas bougé
+    assert "user" not in d["liseuse"] and config.load().kindle.user == "root"      # l'utilisateur SSH n'a pas bougé
     assert sorted(d["appliques"]) == ["scrutation_secondes", "titre_foyer"]
-    assert any("restaurés" in l["quoi"] and "2026-11-15" in l["quoi"] for l in d["journal"])
+    assert any("restaurés" in l["phrase"] for l in ecran.get("/api/journal").json()["lignes"])
     assert config.load().titre_foyer == "Maison du Verger"
     assert ecran.get("/api/restaurer", params={"le": "2026-11-15"}).json()["differences"] == []
     assert ecran.get("/api/restaurer", params={"le": "2026-11-01"}).status_code == 404       # rien ce jour-là

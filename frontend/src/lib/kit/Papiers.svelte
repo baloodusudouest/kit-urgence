@@ -4,17 +4,18 @@
   import ArrowUp from '@lucide/svelte/icons/arrow-up'
   import ArrowDown from '@lucide/svelte/icons/arrow-down'
   import { api } from '$lib/api.js'
-  import { poids, jour } from '$lib/format.js'
+  import { poids } from '$lib/format.js'
+  import { dateCourte } from '$lib/dates.ts'
   import { Button } from '$lib/components/ui/button/index.js'
   import Depot from './Depot.svelte'
   import Repliable from '$lib/components/Repliable.svelte'
+  import BoutonMaintenu from '$lib/components/BoutonMaintenu.svelte'
   import Check from '@lucide/svelte/icons/check'
 
   let { papiers, pieces = [], retires, lectureSeule = false, onchange, onerreur } = $props()
   let message = $state('')
   let attente = $state(false)
   let renomme = $state(null)    // { nom, nouveau }
-  let aEffacer = $state(null)
 
   async function essayer(faire, dit) {
     attente = true; message = ''
@@ -53,7 +54,7 @@
   const retirer = (nom) => essayer(() => api.post('/api/papiers/retirer', { nom }),
     'Papier mis de côté. Il reste dans l\'ancien livre, sur le NAS et sur la liseuse, tant que le kit n\'a pas été refabriqué puis livré.')
   const remettre = (id) => essayer(() => api.post('/api/papiers/remettre', { id }), 'Papier remis dans le livre.')
-  const effacer = (id) => essayer(async () => { await api.post('/api/papiers/effacer', { id }); aEffacer = null }, 'Papier effacé du dossier du kit.')
+  const effacer = (id) => essayer(async () => { await api.post('/api/papiers/effacer', { id }) }, 'Papier effacé du dossier du kit.')
 </script>
 
 {#if pieces.length}
@@ -72,7 +73,7 @@
             {#if p.papiers.length}<Check class="mt-0.5 size-4 flex-none text-primary" aria-hidden="true" />{:else}<span class="mt-0.5 size-4 flex-none rounded-full border border-input" aria-hidden="true"></span>{/if}
             <span class="min-w-0">
               <span class="font-medium">{p.nom}</span>
-              <span class="block break-all text-sm text-muted-foreground">{survol === p.cle ? 'Lâche ici' : p.ecartee ? 'Pas concerné' : p.papiers.length ? 'Dans le livre : ' + p.papiers.join(', ') : 'À déposer'}</span>
+              <span class="block break-all text-secondaire text-muted-foreground">{survol === p.cle ? 'Lâche ici' : p.ecartee ? 'Pas concerné' : p.papiers.length ? 'Dans le livre : ' + p.papiers.join(', ') : 'À déposer'}</span>
             </span>
           </span>
           <span class="flex flex-wrap items-center gap-1.5">
@@ -102,12 +103,12 @@
           <Button variant="outline" size="icon" aria-label={`Monter ${p.nom}`} onclick={() => deplacer(i, -1)} disabled={attente || lectureSeule || i === 0}><ArrowUp class="size-4" /></Button>
           <Button variant="outline" size="icon" aria-label={`Descendre ${p.nom}`} onclick={() => deplacer(i, 1)} disabled={attente || lectureSeule || i === papiers.length - 1}><ArrowDown class="size-4" /></Button>
           <Button variant="outline" onclick={() => (renomme = { nom: p.nom, nouveau: p.nom.replace(/^\d+-/, '').replace(/\.[^.]+$/, '') })} disabled={lectureSeule}>Renommer</Button>
-          <Button variant="outline" onclick={() => retirer(p.nom)} disabled={attente || lectureSeule}>Retirer</Button>
+          <BoutonMaintenu nom="Retirer" forme="bouton" disabled={attente || lectureSeule} onconfirme={() => retirer(p.nom)} />
         </span>
       </div>
       {#if renomme?.nom === p.nom}
         <form class="mt-2 flex flex-wrap items-end gap-2" onsubmit={(e) => { e.preventDefault(); renommer() }}>
-          <label class="flex min-w-40 flex-1 flex-col gap-1 text-sm">Nouveau nom
+          <label class="flex min-w-40 flex-1 flex-col gap-1 text-secondaire">Nouveau nom
             <input bind:value={renomme.nouveau} required maxlength="80" class="h-10 rounded-lg border border-input bg-background px-3 outline-none focus:border-ring" /></label>
           <Button type="submit" disabled={attente}>Renommer</Button>
           <Button variant="outline" onclick={() => (renomme = null)}>Annuler</Button>
@@ -123,37 +124,31 @@
          texte="Glisse tes papiers ici" aide="Tout autre papier : PDF, JPG ou PNG, 50 Mo au plus chacun. Ils sont rangés à la fin du livre."
          onfichiers={deposer} />
 </div>
-{#if attente}<p class="mt-2 text-sm text-muted-foreground">En cours…</p>{/if}
-{#if message}<p class="mt-2 text-sm" role="status" id="message-papiers">{message}</p>{/if}
+{#if attente}<p class="mt-2 text-secondaire text-muted-foreground">En cours…</p>{/if}
+{#if message}<p class="mt-2 text-secondaire" role="status" id="message-papiers">{message}</p>{/if}
 
 {#if retires.length}
   <Repliable class="mt-5" titre="Mis de côté" sousTitre="Plus dans le livre, toujours sur le NAS" nombre={retires.length}>
   <ul class="divide-y" aria-label="Papiers mis de côté">
     {#each retires as r (r.id)}
       <li class="flex flex-wrap items-center justify-between gap-2 py-2">
-        <span class="min-w-0 break-all">{r.nom} <span class="text-muted-foreground">· retiré le {jour(r.retire_le)}</span></span>
+        <span class="min-w-0 break-all">{r.nom} <span class="text-muted-foreground">· retiré le {dateCourte(r.retire_le)}</span></span>
         <span class="flex flex-wrap items-center gap-1.5">
-          {#if aEffacer === r.id}
-            <span>Effacer pour de bon ?</span>
-            <Button variant="outline" onclick={() => effacer(r.id)} disabled={attente || lectureSeule}>Oui, effacer</Button>
-            <Button variant="outline" onclick={() => (aEffacer = null)}>Non</Button>
-          {:else}
-            <Button variant="outline" onclick={() => remettre(r.id)} disabled={attente || lectureSeule}>Remettre</Button>
-            <Button variant="outline" onclick={() => (aEffacer = r.id)} disabled={lectureSeule}>Effacer définitivement…</Button>
-          {/if}
+          <Button variant="outline" onclick={() => remettre(r.id)} disabled={attente || lectureSeule}>Remettre</Button>
+          <BoutonMaintenu nom="Effacer définitivement" forme="bouton" disabled={attente || lectureSeule} onconfirme={() => effacer(r.id)} />
         </span>
       </li>
     {/each}
   </ul>
   </Repliable>
-  <p class="mt-1 text-sm text-muted-foreground">Effacer supprime le fichier du dossier du kit. La corbeille du NAS et les sauvegardes peuvent en garder une copie.</p>
+  <p class="mt-1 text-secondaire text-muted-foreground">Effacer supprime le fichier du dossier du kit. La corbeille du NAS et les sauvegardes peuvent en garder une copie.</p>
 {/if}
 
 <style>
   .ligne { border-radius: 0.6rem; }
   .ligne.survol { outline: 2px solid var(--app); outline-offset: 2px; background: color-mix(in srgb, var(--app) 10%, var(--background)); }
   .deposer { position: relative; display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 0.9rem; border-radius: 0.5rem; cursor: pointer;
-             background: var(--primary); color: var(--primary-foreground); font-size: 0.875rem; font-weight: 500; }
+             background: var(--primary); color: var(--primary-foreground); font-size: var(--text-secondaire); font-weight: 500; }
   .deposer:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
   .deposer.inactif { opacity: 0.5; cursor: not-allowed; }
   .deposer input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

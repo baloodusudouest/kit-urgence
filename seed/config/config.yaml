@@ -2,7 +2,7 @@
 titre_foyer: "Maison"
 
 kindle:
-  host: ""                    # IP fixe du Kindle (bail DHCP statique), ex. 192.168.1.50
+  host: ""                    # IP fixe du Kindle (bail DHCP statique), ex. 192.0.2.50
   port: 2222                  # serveur SSH de KOReader
   user: root
   dossier: /mnt/us/documents/Urgence

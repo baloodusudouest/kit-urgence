@@ -29,6 +29,8 @@ DEFAULT = {
     "disparitions": [],               # livres qui ne sont plus attendus, gardés tant qu'un oui n'est pas donné
     "kindle_vu_le": None,             # dernière fois où la liseuse a répondu
     "papier_imprime_le": None,
+    # 2.10.0 : avertissements acceptés {cause: {empreinte HMAC, le}} ; jamais renvoyés par une route
+    "acceptations": {},
 }
 
 

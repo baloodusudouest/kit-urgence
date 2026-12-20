@@ -29,9 +29,13 @@ jobs:
           tags: kit-urgence:essai
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Contrôle des boutons et pyflakes
+        run: |
+          python3 tools/controle_boutons.py
+          pip install -q pyflakes && python3 -m pyflakes app/*.py
       - name: Tests dans l'image (générateur, API, écrans)
         run: |
-          docker run --rm --entrypoint sh -v "$PWD/tests":/app/tests -w /app kit-urgence:essai -c "
+          docker run --rm --entrypoint sh -v "$PWD/tests":/app/tests -v "$PWD/tools":/app/tools -w /app kit-urgence:essai -c "
             pip install -q --root-user-action=ignore pytest==8.4.2 httpx==0.28.1 playwright==1.63.0 &&
             python -m playwright install --with-deps chromium >/dev/null &&
             python -m pytest -q tests"

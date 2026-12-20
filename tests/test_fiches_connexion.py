@@ -14,7 +14,7 @@ RACINE = Path(__file__).resolve().parent.parent
 CLE = "cle-anneau-de-test-1234567890"
 IDS = ["liseuse", "carnet", "home-assistant"]
 CHAMPS = {"id", "nom", "genre", "cible", "etat", "lit", "ecrit", "reglage", "detail", "verifie_le", "guide",
-          "derniere_ecriture", "gestes"}
+          "derniere_ecriture", "gestes", "contenu", "importe_le", "reglages"}
 
 
 @pytest.fixture()
@@ -69,7 +69,7 @@ def test_verifier_inconnu_et_pas_relie(client):
 
 
 def test_copies_communes_non_retouchees():
-    assert maison.CONTRAT == 3 and maison.VERSION_SOCLE == "0.12.0"
+    assert maison.CONTRAT == 3 and maison.VERSION_SOCLE == "0.17.3"
     assert maison.empreinte_calculee() == maison.empreinte_ecrite()
     for nom in maison.FICHIERS_INTERFACE:
         chemin = RACINE / "frontend" / "src" / "lib" / "services" / nom
@@ -109,7 +109,7 @@ def test_liseuse_qui_ne_repond_pas_et_pas_reglee(client, jeu):
     cfg = jeu / "data" / "config" / "config.yaml"
     cfg.write_text(cfg.read_text(encoding="utf-8").replace('host: "127.0.0.1"', 'host: ""'), encoding="utf-8")
     fiche = next(s for s in client.get("/api/maison/services").json()["services"] if s["id"] == "liseuse")
-    assert fiche["etat"] == "pas_relie" and "Réglages" in fiche["reglage"]
+    assert fiche["etat"] == "pas_relie" and "sur cette fiche" in fiche["reglage"]
 
 
 def test_livrer_sert_d_essai_et_carnet_ha(client):
@@ -119,6 +119,6 @@ def test_livrer_sert_d_essai_et_carnet_ha(client):
     assert fiches["liseuse"]["etat"] == "repond" and fiches["liseuse"]["detail"] == "Livraison faite et vérifiée."
     assert fiches["carnet"]["genre"] == "maison" and fiches["carnet"]["cible"] == "carnet"
     carnet = client.post("/api/maison/services/carnet/verifier").json()
-    assert carnet["etat"] == "repond" and carnet["detail"].startswith("2 contact(s) reçus le ")
+    assert carnet["etat"] == "repond" and carnet["detail"].startswith("2 contact(s) reçus ")
     ha = client.post("/api/maison/services/home-assistant/verifier").json()
     assert ha["etat"] == "repond" and "aucun appel" in ha["detail"]

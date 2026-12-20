@@ -7,6 +7,7 @@ Deux sources :
 from __future__ import annotations
 
 import hashlib
+import hmac
 import os
 import secrets
 import threading
@@ -51,7 +52,7 @@ class Config:
         2.6.1 (choix de Julien) : seul un mot de passe absent empêche le livre ; un mot de passe court
         ne donne qu'un avertissement (`papiers_avertissement`)."""
         if not self.papiers_password:
-            return "le mot de passe des papiers est absent de la stack (PAPIERS_PASSWORD)"
+            return "le mot de passe des papiers est absent de la stack"
         return ""
 
     @property
@@ -113,6 +114,34 @@ def empreinte_papiers_ancienne(mot_de_passe: str) -> str:
 def empreinte_essai_ancienne(mot_de_passe: str) -> str:
     """Empreinte de l'essai en vrai d'avant la 2.5.7 (scrypt à sel fixe) : relue une fois, jamais réécrite."""
     return hashlib.scrypt(mot_de_passe.encode(), salt=b"kit-urgence-essai", n=2**14, r=8, p=1, dklen=16).hex()
+
+
+# ---------------------------------------------------------------- avertissement accepté (2.10.0, charte § 10)
+# « J'accepte » sur l'avertissement du mot de passe court : l'appli garde l'EMPREINTE HMAC de ce mot de passe (clé secrète
+# de l'appli, tirée au hasard une fois dans /state/cle-acceptation, jamais renvoyée), jamais le mot de passe ni un hachage
+# simple qu'on retrouverait par essais. L'avertissement revient si le mot de passe change (l'empreinte ne correspond plus).
+CLE_ACCEPTATION = STATE / "cle-acceptation"
+_VERROU_CLE = threading.Lock()
+
+
+def _cle_acceptation() -> bytes:
+    with _VERROU_CLE:
+        try:
+            cle = CLE_ACCEPTATION.read_text(encoding="utf-8").strip()
+        except OSError:
+            cle = ""
+        if len(cle) < 64:
+            cle = secrets.token_hex(32)
+            CLE_ACCEPTATION.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(CLE_ACCEPTATION, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(cle)
+        return bytes.fromhex(cle)
+
+
+def empreinte_acceptation(cause: str, valeur: str) -> str:
+    """Empreinte HMAC-SHA256 (clé propre à l'installation) de « cause + valeur » : ce que l'acceptation garde."""
+    return hmac.new(_cle_acceptation(), f"{cause}\x00{valeur}".encode(), hashlib.sha256).hexdigest()
 
 
 def mot_de_passe() -> str:

@@ -1,148 +1,232 @@
 <script>
-  // « Réglages » : ce qui n'est pas un service. En bas : le journal, la version, la déconnexion.
-  // 2.5.1 (choix de Julien) : en lecture seule, les réglages du kit ne se changent ni ne se restaurent, comme avant.
+  // « Réglages » (format.md § 8) : seulement ce qui est propre à l'appli, regroupé par fonction, un « Enregistrer » par bloc ;
+  // puis le commun, toujours dans cet ordre : Restaurer les réglages, Journal, lignes d'état, version et déconnexion.
+  //  - « Les livres » : le nom du foyer (page de garde de chaque livre).
+  //  - Les réglages de la liseuse (adresse, port, dossier, recherche) sont sur la fiche Liseuse, dans Connexion.
+  //  - Le mot de passe des papiers ne s'affiche pas et ne se change pas ici : il vit dans la stack.
+  //  - 2.5.1 (choix de Julien, gardé) : en lecture seule, les réglages du kit ne se changent ni ne se restaurent.
+  //  - Aucun nom de variable, d'identifiant ni de date au format machine à l'écran.
   import { onMount } from 'svelte'
   import { api } from '$lib/api.js'
-  import { quand } from '$lib/format.js'
+  import { NOM_APPLI } from '$lib/config.js'
+  import { dateCourte } from '$lib/dates.ts'
+  import { maj, rafraichir } from '$lib/rafraichir.svelte.js'
   import { Button } from '$lib/components/ui/button/index.js'
-  import Repliable from '$lib/components/Repliable.svelte'
+  import Attente from '$lib/components/Attente.svelte'
+  import Champ from '$lib/components/Champ.svelte'
+  import Journal from '$lib/components/Journal.svelte'
 
-  let { deconnecter, ondeconnecte } = $props()
-  let d = $state(null)
+  let { session, deconnecter, ondeconnecte = () => {}, onversion = () => {} } = $props()
+
+  // Noms affichés des réglages : la table du serveur (`noms`, la même que celle du Journal). Jamais le nom technique d'une clé.
+  let noms = $state({})
+  const nom = (cle) => noms[cle] ?? 'Un autre réglage'
+  const erreur = (err) => { if (err.statut === 401) ondeconnecte(); else return err.message }
+
+  // ------------------------------------------------------------ « Les livres »
+  let d = $state(null)              // GET /api/reglages
+  let titre = $state('')
   let message = $state('')
-  let f = $state(null)          // formulaire : copie des réglages, envoyée d'un bloc
-  let attente = $state(false)
+  let erreurs = $state({})
+  let envoi = $state(false)
+  let journal = $state(null)        // le Journal est rechargé par journal.lire(), jamais recréé
+  const modifie = $derived(!!d && titre !== d.titre_foyer)
+  const lectureSeule = $derived(d ? d.lecture_seule : session.lecture_seule)
+
   function recevoir(r) {
     d = r
-    f = { titre_foyer: r.titre_foyer, scrutation_secondes: r.scrutation_secondes, liseuse: { ...r.liseuse } }
+    if (r.noms) noms = r.noms
+    titre = r.titre_foyer
   }
-  async function lire() { try { recevoir(await api.get('/api/reglages')) } catch (e) { if (e.statut === 401) ondeconnecte?.(); else message = e.message } }
+  async function lire() {
+    try { recevoir(await api.get('/api/reglages')) } catch (err) { message = erreur(err) ?? '' }
+  }
   async function enregistrer(e) {
-    e.preventDefault(); attente = true; message = ''
-    try { recevoir(await api.put('/api/reglages', f)); message = 'Réglages enregistrés. L\'ancien fichier est gardé dans les versions.' }
-    catch (err) { if (err.statut === 401) ondeconnecte?.(); else message = err.message }
-    attente = false
+    e.preventDefault()
+    envoi = true; message = ''; erreurs = {}
+    try {
+      // Ce bloc n'envoie que ses clés ; le serveur complète le reste
+      recevoir(await api.put('/api/reglages', { titre_foyer: titre }))
+      message = 'Réglages enregistrés.'
+      journal?.lire()
+      rafraichir()
+    } catch (err) {
+      if (err.champ) erreurs = { [err.champ]: err.message }
+      else message = erreur(err) ?? ''
+    }
+    envoi = false
   }
-  const champ = 'h-10 rounded-lg border border-input bg-background px-3 outline-none focus:border-ring'
 
-  // ---- Restaurer les réglages (sauvegarde gardée chaque nuit par l'Anneau)
-  const NOMS = { titre_foyer: 'Nom du foyer', liseuse_adresse: 'Adresse de la liseuse', liseuse_port: 'Port SSH',
-    liseuse_dossier: 'Dossier sur la liseuse', scrutation_secondes: 'Recherche de la liseuse (s)' }
-  let dates = $state(null)       // null : pas encore demandé
-  let choix = $state('')
-  let apercu = $state(null)      // { le, version, differences }
-  let rmessage = $state('')
-  let rattente = $state(false)
-  function valeur(v) { return v === '' || v === null || v === undefined ? '(vide)' : String(v) }
-  function erreur(err) { if (err.statut === 401) ondeconnecte?.(); else rmessage = err.message }
-  async function chercherDates() {
-    rattente = true; rmessage = ''; apercu = null
-    try { dates = (await api.get('/api/restaurer')).dates; choix = dates[0] || ''; if (!dates.length) rmessage = 'L\'Anneau n\'a encore aucune sauvegarde du kit.' }
-    catch (err) { dates = null; erreur(err) }
-    rattente = false
+  // ------------------------------------------------------------ restaurer
+  let dates = $state(null)          // null : pas encore demandé
+  let choisie = $state('')
+  let apercu = $state(null)         // { le, version, differences }
+  let confirmer = $state(false)
+  let messageRestaurer = $state('')
+  let attente = $state(false)
+  let lectureDates = $state(false)
+
+  async function lireDates() {
+    messageRestaurer = ''
+    lectureDates = true
+    try {
+      dates = (await api.get('/api/restaurer')).dates
+      if (dates.length && !choisie) await choisir(dates[0])
+    } catch (err) {
+      dates = []
+      messageRestaurer = erreur(err) ?? ''
+    }
+    lectureDates = false
   }
-  async function voir() {
-    if (!choix) return
-    rattente = true; rmessage = ''; apercu = null
-    try { apercu = await api.get(`/api/restaurer?le=${encodeURIComponent(choix)}`); if (!apercu.differences.length) rmessage = 'Rien à restaurer : les réglages sont déjà ceux de cette sauvegarde.' }
-    catch (err) { erreur(err) }
-    rattente = false
+  async function choisir(le) {
+    choisie = le
+    apercu = null
+    confirmer = false
+    messageRestaurer = ''
+    if (!le) return
+    try { apercu = await api.get('/api/restaurer?le=' + encodeURIComponent(le)) } catch (err) { messageRestaurer = erreur(err) ?? '' }
   }
   async function restaurer() {
-    rattente = true; rmessage = ''
-    try { const r = await api.post('/api/restaurer', { le: apercu.le }); recevoir(r); rmessage = `Réglages restaurés depuis la sauvegarde du ${r.le}.`; apercu = null }
-    catch (err) { erreur(err) }
-    rattente = false
+    attente = true
+    try {
+      const r = await api.post('/api/restaurer', { le: choisie })
+      recevoir(r)
+      messageRestaurer = `${r.appliques.length} réglage${r.appliques.length > 1 ? 's' : ''} restauré${r.appliques.length > 1 ? 's' : ''}.`
+      apercu = { ...apercu, differences: [] }
+      journal?.lire()
+      rafraichir()
+    } catch (err) {
+      messageRestaurer = erreur(err) ?? ''
+    }
+    confirmer = false
+    attente = false
   }
+  function valeur(v) {
+    if (v === true) return 'oui'
+    if (v === false) return 'non'
+    if (v === '' || v === null || v === undefined) return '(vide)'
+    return String(v)
+  }
+
+  // ------------------------------------------------------------ lignes d'état (GET /api/etat)
+  let etat = $state(null)
+  let erreurEtat = $state(false)
+  async function lireEtat() {
+    try { etat = await api.get('/api/etat') } catch { erreurEtat = true }
+  }
+  $effect(() => { maj.n; lireEtat() })
+
+  const phraseMotDePasse = $derived.by(() => {
+    if (!d) return 'lecture…'
+    if (d.mot_de_passe_papiers_probleme) return `${d.mot_de_passe_papiers_probleme} : le livre des papiers n'est pas fabriqué`
+    if (d.mot_de_passe_papiers_avertissement) return d.mot_de_passe_papiers_accepte ? 'court, mais accepté : le livre des papiers est fabriqué et chiffré' : 'réglé, mais court : voir « À traiter »'
+    return 'réglé dans la stack'
+  })
+
   onMount(lire)
 </script>
 
 <header class="mb-5">
-  <p class="etiquette">Kit d'urgence</p>
   <h1 class="titre">Réglages</h1>
 </header>
 
-{#if !d}
-  <p class="text-sm text-muted-foreground">{message || 'Lecture…'}</p>
-{:else}
-  <section class="rounded-2xl border bg-card p-5" aria-label="Réglages du kit">
-    <h2 class="text-lg font-semibold">Le kit</h2>
-    <form class="mt-3 grid gap-3 text-sm md:grid-cols-2" onsubmit={enregistrer}>
-      <label class="flex flex-col gap-1 md:col-span-2">Nom du foyer (sur la page de garde de chaque livre)
-        <input bind:value={f.titre_foyer} required maxlength="80" disabled={d.lecture_seule} class={champ} /></label>
-      <label class="flex flex-col gap-1">Adresse de la liseuse (IP fixe)
-        <input bind:value={f.liseuse.host} maxlength="100" placeholder="192.168.1.50" disabled={d.lecture_seule} class={champ} /></label>
-      <label class="flex flex-col gap-1">Port du serveur SSH de KOReader
-        <input type="number" min="1" max="65535" bind:value={f.liseuse.port} required disabled={d.lecture_seule} class={champ} /></label>
-      <label class="flex flex-col gap-1 md:col-span-2">Dossier des livres sur la liseuse
-        <input bind:value={f.liseuse.dossier} required maxlength="200" disabled={d.lecture_seule} class={champ} />
-        <span class="text-muted-foreground">La livraison y efface les livres qui ne sont plus dans le kit : un dossier réservé au kit.</span></label>
-      <label class="flex flex-col gap-1">Recherche de la liseuse, toutes les (secondes)
-        <input type="number" min="15" max="3600" bind:value={f.scrutation_secondes} required disabled={d.lecture_seule} class={champ} /></label>
-      <div class="flex items-end"><Button type="submit" disabled={attente || d.lecture_seule}>Enregistrer</Button></div>
-    </form>
-    {#if message}<p class="mt-2 text-sm" role="status" id="message">{message}</p>{/if}
-    <p class="mt-4 text-sm">Mot de passe des papiers : {d.mot_de_passe_papiers_probleme ? `${d.mot_de_passe_papiers_probleme} — le livre des papiers n'est pas fabriqué` : d.mot_de_passe_papiers_avertissement ? `réglé dans la stack, mais ${d.mot_de_passe_papiers_avertissement} (le livre des papiers est fabriqué et chiffré quand même)` : 'réglé dans la stack'}.</p>
-    <p class="mt-1 text-sm text-muted-foreground">Le mot de passe des papiers ne s'affiche pas et ne se change pas ici : il vit dans la stack, et sur la fiche manuscrite rangée à part.</p>
-  </section>
-
-  <section class="mt-4 rounded-2xl border bg-card p-5" aria-label="Restaurer les réglages">
-    <h2 class="text-lg font-semibold">Restaurer les réglages</h2>
-    <p class="mt-1 text-sm text-muted-foreground">L'Anneau garde chaque nuit les réglages ci-dessus (ni papiers, ni clé SSH, ni mot de passe). Choisis une date, regarde ce qui changerait, puis confirme.</p>
-    {#if !d.sauvegarde_possible}
-      <p class="mt-2 text-sm">Le jeton commun (MAISON_JETON) n'est pas dans la stack : pas de sauvegarde chez l'Anneau.</p>
+<div class="grid gap-3 md:grid-cols-2 md:gap-4">
+  <section class="flex min-w-0 flex-col gap-4 rounded-2xl border bg-card p-5 md:col-span-2" aria-label="Les livres">
+    <div>
+      <h2 class="text-intertitre font-semibold">Les livres</h2>
+      <p class="mt-1 text-secondaire text-muted-foreground">Le nom du foyer s'écrit sur la page de garde de chaque livre. L'adresse de la liseuse et ses réglages sont dans Connexion, sur la fiche Liseuse.</p>
+    </div>
+    {#if !d}
+      {#if message}<p class="text-secondaire text-muted-foreground" role="status">{message}</p>{:else}<Attente forme="liste" nombre={2} libelle="Lecture des réglages…" />{/if}
     {:else}
-      <div class="mt-3 flex flex-wrap items-end gap-3 text-sm">
-        {#if dates === null}
-          <Button variant="outline" onclick={chercherDates} disabled={rattente}>Voir les sauvegardes</Button>
-        {:else if dates.length}
-          <label class="flex min-w-0 flex-col gap-1">Sauvegarde du
-            <select bind:value={choix} onchange={() => (apercu = null)} class={champ} id="date-sauvegarde">
-              {#each dates as j}<option value={j}>{j}</option>{/each}
-            </select></label>
-          <Button variant="outline" onclick={voir} disabled={rattente || !choix}>Voir les différences</Button>
-        {/if}
-      </div>
-      {#if apercu?.differences.length}
-        <Repliable class="mt-3" titre="Différences" nombre={apercu.differences.length}>
-        <ul class="divide-y text-sm" aria-label="Différences">
-          {#each apercu.differences as x}
-            <li class="flex flex-wrap justify-between gap-x-4 py-1.5">
-              <span>{NOMS[x.cle] || x.cle}</span>
-              <span class="min-w-0 break-all text-muted-foreground">{valeur(x.actuel)} → <strong class="text-foreground">{valeur(x.sauve)}</strong></span>
-            </li>
-          {/each}
-        </ul>
-        </Repliable>
-        <div class="mt-3"><Button onclick={restaurer} disabled={rattente || d.lecture_seule}>Restaurer ces réglages</Button></div>
-      {/if}
+      <form class="flex flex-col gap-3" onsubmit={enregistrer}>
+        <Champ label="Nom du foyer" erreur={erreurs.titre_foyer ?? ''}>
+          <input bind:value={titre} required maxlength="80" disabled={lectureSeule}
+                 class="h-(--hauteur-bouton) min-w-0 rounded-lg border border-input bg-card px-3 text-courant outline-none focus:border-ring" />
+        </Champ>
+        <div class="flex flex-wrap items-center gap-3">
+          <Button type="submit" attente={!modifie} disabled={envoi || lectureSeule}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</Button>
+          {#if message}<p class="text-secondaire" role="status" id="message">{message}</p>{/if}
+        </div>
+      </form>
     {/if}
-    {#if rmessage}<p class="mt-2 text-sm" role="status" id="message-restaurer">{rmessage}</p>{/if}
   </section>
 
-  <section class="mt-4 rounded-2xl border bg-card p-5" aria-label="Écriture">
-    <h2 class="text-lg font-semibold">Écriture</h2>
-    <p class="mt-1 text-sm text-muted-foreground">
-      {d.lecture_seule
-        ? (d.lecture_seule_origine === 'maison'
-          ? 'Lecture seule pour toute la maison : le kit fabrique ses livres mais n\'écrit ni sur la liseuse ni dans ses sources, ni dans ses réglages. À retirer dans la stack (MAISON_LECTURE_SEULE) quand tout va bien, ou KIT_LECTURE_SEULE=non pour que le kit seul écrive.'
-          : 'Lecture seule pour cette appli : le kit fabrique ses livres mais n\'écrit ni sur la liseuse ni dans ses sources, ni dans ses réglages. À retirer dans la stack (KIT_LECTURE_SEULE) quand tout va bien.')
-        : 'Le kit écrit normalement. Pour le premier jour d\'une nouvelle version : KIT_LECTURE_SEULE=1 (le kit seul) ou MAISON_LECTURE_SEULE=oui (toute la maison) dans la stack.'}
-    </p>
+  <section class="flex min-w-0 flex-col gap-4 rounded-2xl border bg-card p-5 md:col-span-2" aria-label="Restaurer les réglages">
+    <div>
+      <h2 class="text-intertitre font-semibold">Restaurer les réglages</h2>
+      <p class="mt-1 text-secondaire text-muted-foreground">Reprendre les réglages d'un jour gardé par l'Anneau (ni papiers, ni clé de la liseuse, ni mot de passe). Seuls les réglages du kit changent.</p>
+    </div>
+    {#if d && !d.sauvegarde_possible}
+      <p class="text-secondaire text-muted-foreground">Pas de sauvegarde chez l'Anneau : le jeton commun de la maison n'est pas dans la stack.</p>
+    {:else if dates === null}
+      <div><Button variant="outline" onclick={lireDates} disabled={lectureDates}>{lectureDates ? 'Lecture…' : 'Voir les sauvegardes'}</Button></div>
+    {:else if dates.length === 0}
+      <p class="text-secondaire text-muted-foreground" role="status">{messageRestaurer || "L'Anneau n'a encore aucune sauvegarde du kit."}</p>
+      <div><Button variant="outline" onclick={lireDates} disabled={lectureDates}>Vérifier</Button></div>
+    {:else}
+      <Champ label="Sauvegarde du">
+        <select
+          id="date-sauvegarde"
+          value={choisie}
+          onchange={(e) => choisir(e.currentTarget.value)}
+          class="h-(--hauteur-bouton) min-w-0 rounded-lg border border-input bg-card px-3 text-courant outline-none focus:border-ring"
+        >
+          {#each dates as j}<option value={j}>{dateCourte(j)}</option>{/each}
+        </select>
+      </Champ>
+      {#if apercu}
+        {#if apercu.differences.length === 0}
+          <p class="text-secondaire text-muted-foreground">Rien ne diffère des réglages actuels.</p>
+        {:else}
+          <ul class="flex flex-col divide-y rounded-xl border" aria-label="Différences">
+            {#each apercu.differences as x}
+              <li class="flex min-w-0 flex-col gap-0.5 px-3 py-2 text-secondaire">
+                <span class="font-medium">{nom(x.cle)}</span>
+                <span class="min-w-0 break-words text-muted-foreground">
+                  {valeur(x.actuel)} <span aria-hidden="true">→</span><span class="sr-only">devient</span> <span class="text-foreground">{valeur(x.sauve)}</span>
+                </span>
+              </li>
+            {/each}
+          </ul>
+          {#if confirmer}
+            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Confirmer la restauration">
+              <span class="text-secondaire">Remplacer {apercu.differences.length} réglage{apercu.differences.length > 1 ? 's' : ''} ?</span>
+              <Button variant="valider" onclick={restaurer} disabled={attente}>Confirmer</Button>
+              <Button variant="outline" onclick={() => (confirmer = false)}>Annuler</Button>
+            </div>
+          {:else}
+            <div><Button onclick={() => (confirmer = true)} disabled={lectureSeule}>Restaurer</Button></div>
+          {/if}
+        {/if}
+      {/if}
+      {#if messageRestaurer}<p class="text-secondaire" role="status" id="message-restaurer">{messageRestaurer}</p>{/if}
+    {/if}
   </section>
 
-  <section class="mt-4" aria-label="Journal">
-    <Repliable titre="Journal" nombre={d.journal.length}>
-    <ul class="divide-y text-sm">
-      {#each d.journal as l}
-        <li class="flex flex-wrap justify-between gap-x-4 py-1.5"><span>{l.quoi}</span><span class="text-muted-foreground">{quand(l.le)} · {l.par}</span></li>
-      {:else}<li class="py-1.5 text-muted-foreground">Rien pour l'instant.</li>{/each}
-    </ul>
-    </Repliable>
-  </section>
+  <div class="min-w-0 md:col-span-2"><Journal bind:this={journal} onchange={() => { lire(); rafraichir() }} /></div>
 
-  <p class="mt-6 flex items-center justify-between gap-3 text-sm text-muted-foreground">
-    <span>Kit d'urgence {d.version}</span>
-    <Button variant="outline" onclick={deconnecter}>Se déconnecter</Button>
-  </p>
-{/if}
+  <section class="rounded-2xl border bg-card p-5 md:col-span-2" aria-label="État">
+    <h2 class="text-intertitre font-semibold">État</h2>
+    <dl class="mt-3 grid gap-x-6 gap-y-2 text-secondaire sm:grid-cols-[auto_1fr]">
+      <dt class="text-muted-foreground">Données</dt>
+      <dd>{#if etat}{etat.donnees_ecriture ? 'écriture possible' : 'écriture refusée'}{:else if erreurEtat}état indisponible{:else}lecture…{/if}</dd>
+      <dt class="text-muted-foreground">Écriture</dt>
+      <dd>{lectureSeule ? 'lecture seule' : 'permise'}</dd>
+      <dt class="text-muted-foreground">Mot de passe des papiers</dt>
+      <dd>{phraseMotDePasse}</dd>
+    </dl>
+    {#if lectureSeule}
+      <p class="mt-2 text-secondaire text-muted-foreground">
+        {(d?.lecture_seule_origine ?? session.lecture_seule_origine) === 'maison' ? 'Lecture seule pour toute la maison' : 'Lecture seule pour cette appli'} :
+        le kit fabrique ses livres mais n'écrit ni sur la liseuse, ni dans ses sources, ni dans ses réglages. Elle se lève dans la stack.
+      </p>
+    {/if}
+    <p class="mt-2 text-secondaire text-muted-foreground">Le mot de passe des papiers ne s'affiche pas et ne se change pas ici : il vit dans la stack, et sur la fiche manuscrite rangée à part.</p>
+  </section>
+</div>
+
+<p class="mt-6 flex items-center justify-between gap-3 text-secondaire text-muted-foreground">
+  <Button variant="ghost" onclick={onversion} aria-haspopup="dialog" aria-label={`Nouveautés de la version ${session.version}`}>{NOM_APPLI} {session.version}</Button>
+  <Button variant="outline" onclick={deconnecter}>Se déconnecter</Button>
+</p>

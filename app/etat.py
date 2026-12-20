@@ -4,16 +4,16 @@ Tout ici ne fait que lire. Aucun nom de papier ne sort d'ici vers `/status` ni v
 la liste des papiers n'est donnée qu'à l'écran, derrière le mot de passe."""
 from __future__ import annotations
 
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
 
-from . import config, contacts, generate, papiers, status
+from . import acceptations, config, contacts, generate, papiers, status
 from .config import DATA, Config
 
 MARQUE = "À COMPLÉTER"
+PREFIXE_MOT_DE_PASSE_COURT = "05 – Papiers : mot de passe des papiers court"
 ESSAI_JOURS = 182            # un essai tous les six mois
 LISEUSE_JOURS = 60           # liseuse pas vue depuis deux mois : elle est peut-être à plat
 CONTACTS_JOURS = 182         # contacts pas reçus depuis six mois
@@ -149,7 +149,8 @@ def livres(cfg: Config) -> list[dict]:
             "echec": echecs.get(nom), "va_disparaitre": nom in disparitions,
             "chiffre": nom == generate.NOM_05,
             # 2.6.1 : mot de passe des papiers court, livre fabriqué quand même
-            "avertissement": (cfg.papiers_avertissement or None) if nom == generate.NOM_05 else None,
+            # 2.10.0 : plus rien quand Julien a accepté l'avertissement pour ce mot de passe (« J'accepte », À traiter)
+            "avertissement": (cfg.papiers_avertissement or None) if nom == generate.NOM_05 and not acceptations.accepte(cfg) else None,
             # Pourquoi le livre des papiers n'existe pas encore, dit en clair
             "attente": None if chemin.exists() or nom != generate.NOM_05 else (
                 "Aucun papier déposé : dépose-les ici, puis « Fabriquer »." if not papiers.sources(DATA / "papiers")
@@ -201,7 +202,7 @@ def essai(cfg: Config, etat: dict) -> dict:
             "a_faire": jours is None or jours >= ESSAI_JOURS or change}
 
 
-def tuiles(cfg: Config) -> dict:
+def tuiles(cfg: Config, donnees_ecriture: bool = True) -> dict:
     etat = status.read()
     modifie = bool(etat.get("version_nas")) and etat.get("sources") != generate.sha_sources(cfg)
 
@@ -231,8 +232,11 @@ def tuiles(cfg: Config) -> dict:
     elif recus >= CONTACTS_JOURS:
         silence.append(f"Les contacts datent de {recus} jours : renvoie-les depuis carnet.")
 
-    # Les avertissements du générateur déjà couverts par une tuile ne sont pas répétés
-    autres = [a for a in etat.get("avertissements") or [] if not a.startswith("Guide «") and "Contacts :" not in a]
+    # Les avertissements du générateur déjà couverts par une tuile ne sont pas répétés (2.10.0 : le mot de passe court a la
+    # sienne, avec « J'accepte »)
+    autres = [a for a in etat.get("avertissements") or []
+              if not a.startswith("Guide «") and "Contacts :" not in a and not a.startswith(PREFIXE_MOT_DE_PASSE_COURT)]
+    court = [] if acceptations.accepte(cfg) or not cfg.papiers_avertissement else [cfg.papiers_avertissement[0].upper() + cfg.papiers_avertissement[1:] + "."]
 
     es = essai(cfg, etat)
     papier = {"a_imprimer": bool(etat.get("papier_a_imprimer")), "changements": changements_papier(cfg, etat)}
@@ -247,10 +251,14 @@ def tuiles(cfg: Config) -> dict:
         "completer": {"nombre": sum(x["nombre"] for x in completer), "lignes": completer},
         "verifier": {"nombre": len(verifier), "lignes": verifier},
         "guides": {"nombre": len(guides_manquants), "lignes": guides_manquants},
+        "papiers-court": {"nombre": len(court), "lignes": court},
         "silence": {"nombre": len(silence), "lignes": silence},
         "avertissement": {"nombre": len(autres), "lignes": autres},
+        # 2.10.0 : le dossier de données refuse l'écriture (essai au démarrage puis toutes les heures) : jamais acceptable
+        "donnees": {"nombre": 0 if donnees_ecriture else 1},
     }
-    total = sum(t["nombre"] for t in liste.values())
+    # « À savoir » n'est qu'une information : elle ne compte ni au rail ni à l'Anneau
+    total = sum(t["nombre"] for c, t in liste.items() if c != "avertissement")
     if erreurs:
         phrase = "Le kit a un problème : regarde la tuile « Erreur »."
     elif not etat.get("version_nas"):
@@ -270,44 +278,19 @@ def tuiles(cfg: Config) -> dict:
             "derniere_livraison": etat.get("derniere_livraison")}
 
 
-def nombre_a_traiter(cfg: Config) -> int:
+def nombre_a_traiter(cfg: Config, donnees_ecriture: bool = True) -> int:
     try:
-        return tuiles(cfg)["total"]
+        return tuiles(cfg, donnees_ecriture)["total"]
     except Exception:  # noqa: BLE001 — /status ne doit jamais tomber pour un compteur
         return 0
 
 
-# ------------------------------------------------------------------ connexion
-
-def connexions(cfg: Config, cle_publique: str, prive: bool = False) -> dict:
-    etat = status.read()
-    vcf = DATA / "config" / cfg.contacts_vcf
-    return {
-        "liseuse": {
-            "reglee": bool(cfg.kindle.host), "joignable": bool(etat.get("kindle_joignable")),
-            "vue_le": etat.get("kindle_vu_le"), "a_jour": bool(etat.get("a_jour")),
-            "derniere_livraison": etat.get("derniere_livraison"),
-            "verification": etat.get("derniere_verification"),
-            "adresse": f"{cfg.kindle.host}:{cfg.kindle.port}" if cfg.kindle.host else "",
-            "dossier": cfg.kindle.dossier, "cle_publique": cle_publique,
-        },
-        "carnet": {
-            "present": vcf.exists(), "recus_le": _iso_fichier(vcf),
-            "nombre": len(contacts.lire_vcf(vcf)), "url": config.carnet_url(prive) or None,
-        },
-        "home_assistant": {
-            "jeton_regle": bool(os.environ.get("API_TOKEN", "")),
-            "dernier_appel": etat.get("dernier_appel_jeton"),
-            "adresses": ["/status", "/generer", "/synchroniser", "/papier/imprime"],
-        },
-    }
-
-
 def reglages(cfg: Config) -> dict:
     return {"titre_foyer": cfg.titre_foyer,
-            "liseuse": {"host": cfg.kindle.host, "port": cfg.kindle.port, "user": cfg.kindle.user,
-                        "dossier": cfg.kindle.dossier},
+            # 2.10.0 : l'utilisateur de la connexion SSH ne sort plus du serveur (charte § 3.9)
+            "liseuse": {"host": cfg.kindle.host, "port": cfg.kindle.port, "dossier": cfg.kindle.dossier},
             "scrutation_secondes": cfg.scrutation_secondes,
             "mot_de_passe_papiers": bool(cfg.papiers_password),
             "mot_de_passe_papiers_probleme": cfg.papiers_probleme,
-            "mot_de_passe_papiers_avertissement": cfg.papiers_avertissement}
+            "mot_de_passe_papiers_avertissement": cfg.papiers_avertissement,
+            "mot_de_passe_papiers_accepte": acceptations.accepte(cfg)}

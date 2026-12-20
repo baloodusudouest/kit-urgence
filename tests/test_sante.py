@@ -1,7 +1,7 @@
 """2.6.0 : santé des tâches de fond dans /health (socle 0.9.0).
 
 Tâches suivies : « scrutation » (régulière, toutes les scrutation_secondes), « fabrication » et « livraison »
-(à la demande). Pas de base SQLite : copie_base vaut null."""
+(à la demande). La copie de nuit de journal.db (copie_base) est planifiée sauf en test."""
 from __future__ import annotations
 
 import time
@@ -38,8 +38,8 @@ def test_health_porte_la_sante_sans_message_sans_jeton(client, monkeypatch):
     monkeypatch.setenv("MAISON_JETON", COMMUN)
     corps = client.get("/health").json()
     assert corps["ok"] is True and corps["version"] == __version__          # rien d'existant ne change
-    assert corps["version_socle"] == maison.VERSION_SOCLE == "0.12.0"
-    assert corps["copie_base"] is None                                      # pas de base SQLite
+    assert corps["version_socle"] == maison.VERSION_SOCLE == "0.17.3"
+    assert corps["copie_base"] is None                                      # copie de nuit non planifiée en test (KIT_SANS_TACHES)
     noms = {t["nom"]: t for t in corps["taches"]}
     assert noms["fabrication"]["type"] == "demande" and noms["livraison"]["type"] == "demande"
     assert all("message" not in t for t in corps["taches"])

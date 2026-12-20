@@ -38,11 +38,11 @@
            onchange={(e) => e.currentTarget.files.length && recevoir(e.currentTarget.files)} />
   </label>
 </div>
-{#if refus}<p class="mt-1 text-sm" role="status">{refus}</p>{/if}
+{#if refus}<p class="mt-1 text-secondaire" role="status">{refus}</p>{/if}
 
 <style>
   .zone { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 0.9rem 1rem; border-radius: 0.9rem;
-    border: 1.5px dashed var(--input); background: var(--background); font-size: 0.875rem; transition: border-color 0.15s, background 0.15s; }
+    border: 1.5px dashed var(--input); background: var(--background); font-size: var(--text-secondaire); transition: border-color 0.15s, background 0.15s; }
   .texte { flex: 1 1 12rem; min-width: 0; }
   .zone.survol { border-color: var(--app); border-style: solid; background: color-mix(in srgb, var(--app) 10%, var(--background)); }
   .zone.desactive { opacity: 0.55; }

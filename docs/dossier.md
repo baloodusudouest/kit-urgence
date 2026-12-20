@@ -68,7 +68,7 @@ Nom du foyer, adresse / port / dossier de la liseuse, intervalle de scrutation ;
 
 ## 4. Design
 
-Format commun (`socle/docs/format.md`) : neutres chauds, sombre par défaut, Inter, un seul bouton plein par bloc. **Couleur : rouge brique** (sombre `#c8553d`, clair `#9c3a26`). Le rouge est la couleur de l'appli, donc il ne peut pas aussi vouloir dire « erreur » : les erreurs et les manques se disent par un pictogramme et un mot, pas par la couleur. Signature : le numéro du livre (00, 01, 02, 04, 05) en grand chiffre fin, comme sur la tranche d'un classeur.
+Format commun (`socle/docs/format.md`) : neutres chauds, sombre par défaut, Inter, un seul bouton plein par bloc. **Écran principal : Kit** (`frontend/src/lib/config.js`, `ECRAN_PRINCIPAL`) ; « À traiter » reste la première entrée du rail. **Couleur : olive kaki `#7a9052`** (texte `--app-texte` 4,8:1, texte posé dessus `--app-contraste` 5,1:1) ; le rouge brique est retiré depuis la 2.10.0 : le rouge est réservé à ce qui efface et aux erreurs. Les manques se disent aussi par un pictogramme et un mot. Signature : le numéro du livre (00, 01, 02, 04, 05) en grand chiffre fin, comme sur la tranche d'un classeur.
 
 ## 5. Schéma de données
 

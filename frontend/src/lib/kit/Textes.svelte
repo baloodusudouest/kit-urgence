@@ -2,9 +2,11 @@
   // Les textes d'un livre (00 ou 01) : on en ouvre un, on l'écrit, on enregistre.
   // Enregistrer garde l'ancienne version (les dix dernières) et ne fabrique rien : le kit passe « à refabriquer ».
   import { api } from '$lib/api.js'
-  import { quand } from '$lib/format.js'
+  import { dateHeure } from '$lib/dates.ts'
   import { Button } from '$lib/components/ui/button/index.js'
   import Repliable from '$lib/components/Repliable.svelte'
+  import BoutonMaintenu from '$lib/components/BoutonMaintenu.svelte'
+  import Champ from '$lib/components/Champ.svelte'
 
   let { livre, textes, lectureSeule = false, onchange, onerreur, ouvrir = null } = $props()
   let t = $state(null)          // texte ouvert : { nom, contenu, versions }
@@ -12,7 +14,6 @@
   let vue = $state(null)        // ancienne version regardée : { id, contenu }
   let message = $state('')
   let attente = $state(false)
-  let aSupprimer = $state(false)
   let nouveau = $state({ titre: '', numero: 60 })
 
   const duLivre = $derived(textes.filter((x) => x.livre === livre))
@@ -25,7 +26,7 @@
   }
   async function ouvrirTexte(nom) {
     if (t?.nom === nom) { t = null; return }
-    await essayer(async () => { t = await api.get('/api/textes/' + encodeURIComponent(nom)); brouillon = t.contenu; vue = null; aSupprimer = false })
+    await essayer(async () => { t = await api.get('/api/textes/' + encodeURIComponent(nom)); brouillon = t.contenu; vue = null })
   }
   const enregistrer = () => essayer(async () => {
     t = await api.put('/api/textes/' + encodeURIComponent(t.nom), { contenu: brouillon })
@@ -54,26 +55,20 @@
 <ul class="divide-y" aria-label="Textes">
   {#each duLivre as x (x.nom)}
     <li class="py-2">
-      <button type="button" class="flex min-h-11 w-full items-center justify-between gap-3 text-left" aria-expanded={t?.nom === x.nom} onclick={() => ouvrirTexte(x.nom)}>
+      <Button variant="ghost" class="w-full justify-between gap-3 border-transparent text-left" aria-expanded={t?.nom === x.nom} onclick={() => ouvrirTexte(x.nom)}>
         <span class="font-medium">{x.titre}</span>
         <span class="flex-none text-muted-foreground">{x.a_completer ? `${x.a_completer} à compléter` : `${x.mots} mots`}</span>
-      </button>
+      </Button>
       {#if t?.nom === x.nom}
         <div class="mt-2">
           <label class="etiquette" for={'texte-' + x.nom}>Texte (Markdown : « # » pour un titre, « - » pour une liste)</label>
           <textarea id={'texte-' + x.nom} bind:value={brouillon} rows="16" spellcheck="true" disabled={lectureSeule}
-                    class="mt-1 block w-full rounded-lg border border-input bg-background p-3 font-mono text-[0.85rem] leading-relaxed outline-none focus:border-ring"></textarea>
+                    class="mt-1 block w-full rounded-lg border border-input bg-background p-3 font-mono text-secondaire leading-relaxed outline-none focus:border-ring"></textarea>
           <div class="mt-2 flex flex-wrap items-center gap-2">
             <Button onclick={enregistrer} disabled={attente || !change || lectureSeule}>Enregistrer</Button>
             {#if change}<Button variant="outline" onclick={() => (brouillon = t.contenu)}>Abandonner mes changements</Button>{/if}
             {#if livre !== '00'}
-              {#if aSupprimer}
-                <span class="text-sm">Supprimer ce texte du livre ?</span>
-                <Button variant="outline" onclick={supprimer} disabled={attente || lectureSeule}>Oui, supprimer</Button>
-                <Button variant="outline" onclick={() => (aSupprimer = false)}>Non</Button>
-              {:else}
-                <Button variant="outline" class="ml-auto" onclick={() => (aSupprimer = true)} disabled={lectureSeule}>Supprimer…</Button>
-              {/if}
+              <BoutonMaintenu nom="Supprimer" forme="bouton" class="ml-auto" disabled={attente || lectureSeule} onconfirme={supprimer} />
             {/if}
           </div>
           {#if t.versions.length}
@@ -82,13 +77,13 @@
               {#each t.versions as v (v.id)}
                 <li class="py-1.5">
                   <span class="flex flex-wrap items-center justify-between gap-2">
-                    <span>{quand(v.le)} <span class="text-muted-foreground">· {v.mots} mots</span></span>
+                    <span>{dateHeure(v.le)} <span class="text-muted-foreground">· {v.mots} mots</span></span>
                     <span class="flex gap-2">
                       <Button variant="outline" onclick={() => voir(v.id)}>{vue?.id === v.id ? 'Fermer' : 'Voir'}</Button>
                       <Button variant="outline" onclick={() => revenir(v.id)} disabled={attente || lectureSeule}>Revenir à cette version</Button>
                     </span>
                   </span>
-                  {#if vue?.id === v.id}<pre class="mt-2 max-h-72 overflow-auto rounded-lg bg-secondary p-3 text-[0.82rem] whitespace-pre-wrap">{vue.contenu}</pre>{/if}
+                  {#if vue?.id === v.id}<pre class="mt-2 max-h-72 overflow-auto rounded-lg bg-secondary p-3 text-secondaire whitespace-pre-wrap">{vue.contenu}</pre>{/if}
                 </li>
               {/each}
             </ul>
@@ -100,15 +95,15 @@
   {/each}
 </ul>
 </Repliable>
-{#if message}<p class="mt-2 text-sm" role="status">{message}</p>{/if}
+{#if message}<p class="mt-2 text-secondaire" role="status">{message}</p>{/if}
 
 {#if livre === '01'}
   <form class="mt-4 flex flex-wrap items-end gap-2 border-t pt-4" onsubmit={(e) => { e.preventDefault(); creer() }}>
-    <label class="flex min-w-40 flex-1 flex-col gap-1 text-sm">Nouveau texte : son titre
+    <label class="flex min-w-40 flex-1 flex-col gap-1 text-secondaire">Nouveau texte : son titre
       <input bind:value={nouveau.titre} required maxlength="60" class="h-10 rounded-lg border border-input bg-background px-3 outline-none focus:border-ring" /></label>
-    <label class="flex w-28 flex-col gap-1 text-sm">Place (1 à 99)
+    <label class="flex w-28 flex-col gap-1 text-secondaire">Place (1 à 99)
       <input type="number" min="1" max="99" bind:value={nouveau.numero} required class="h-10 rounded-lg border border-input bg-background px-3 outline-none focus:border-ring" /></label>
     <Button type="submit" variant="outline" disabled={attente || lectureSeule}>Créer</Button>
   </form>
-  <p class="mt-1 text-sm text-muted-foreground">La place range les textes dans le livre : 10 électricité, 20 eau, 30 chauffage…</p>
+  <p class="mt-1 text-secondaire text-muted-foreground">La place range les textes dans le livre : 10 électricité, 20 eau, 30 chauffage…</p>
 {/if}

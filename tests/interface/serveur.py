@@ -19,9 +19,10 @@ from tests import conftest
 def main() -> None:
     port = int(sys.argv[1])
     conftest.poser_jeu()
+    import os
+    os.environ["PAPIERS_PASSWORD"] = "court-11car"       # 11 caractères, inventé : montre la tuile « Mot de passe des papiers court »
     patch = pytest.MonkeyPatch()
     conftest.brancher_liseuse(patch)
-    import os
     os.environ["MAISON_JETON"] = "jeton-commun-essai"
     from app import config, main as appli
 

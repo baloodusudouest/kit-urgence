@@ -8,7 +8,8 @@ from tests.conftest import MDP, brancher_liseuse
 
 CLE = "cle-anneau-de-test-1234567890"
 JETON = "jeton-commun-de-test-12345"
-IDS = ["erreur", "disparition", "modifie", "liseuse", "papier", "essai", "completer", "verifier", "guides", "silence"]
+IDS = ["erreur", "disparition", "modifie", "liseuse", "papier", "essai", "completer", "verifier", "guides", "papiers-court",
+       "silence", "donnees"]
 
 
 @pytest.fixture()

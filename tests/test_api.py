@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config, controle, generate, main, status, sync
+from app import config, controle, generate, main, maison, status, sync
 
 from .conftest import JETON, MDP, brancher_liseuse
 
@@ -39,11 +39,11 @@ def test_sans_mot_de_passe_le_kit_ne_demarre_pas(jeu, monkeypatch):
 
 
 def test_l_interface_est_fermee_sans_session(client):
-    for chemin in ("/api/etat", "/api/livres", "/api/connexions", "/api/reglages", "/api/textes/10-electricite.md",
+    for chemin in ("/api/etat", "/api/livres", "/api/reglages", "/api/textes/10-electricite.md",
                    "/api/livres/fichier?nom=02%20-%20Contacts.epub"):
         assert client.get(chemin).status_code == 401, chemin
     for chemin in ("/api/generer", "/api/livrer", "/api/essai", "/api/papier/imprime", "/api/disparitions",
-                   "/api/liseuse/verifier", "/api/deconnexion"):
+                   "/api/deconnexion"):
         assert client.post(chemin, json={}).status_code == 401, chemin
     assert client.get("/api/connexion").status_code == 401          # seule l'écriture du mot de passe est ouverte
     assert client.get("/api/session").json()["connecte"] is False
@@ -199,18 +199,17 @@ def test_le_papier_dit_ce_qui_a_change_depuis_l_impression(ecran, jeu):
 def test_apres_livraison_le_kit_est_a_jour(ecran):
     etat = ecran.post("/api/livrer").json()
     assert etat["tuiles"]["liseuse"]["nombre"] == 0 and "à jour sur la liseuse" in etat["phrase"]
-    v = ecran.post("/api/liseuse/verifier").json()
+    v = sync.comparer(config.load())
     assert v["differents"] == [] and v["absents"] == [] and len(v["identiques"]) == 4
     ecran.liseuse.joignable = False
     assert ecran.post("/api/livrer").status_code == 409
-    assert ecran.post("/api/liseuse/verifier").status_code == 409
 
 
 def test_verifier_n_ecrit_rien(ecran, jeu):
     ecran.post("/api/livrer")
     (jeu / "liseuse" / generate.NOM_02).write_bytes(b"abime")
     avant = {p.name: p.read_bytes() for p in (jeu / "liseuse").iterdir()}
-    v = ecran.post("/api/liseuse/verifier").json()
+    v = sync.comparer(config.load())
     assert v["differents"] == [generate.NOM_02]
     assert {p.name: p.read_bytes() for p in (jeu / "liseuse").iterdir()} == avant
 
@@ -246,12 +245,11 @@ def test_on_telecharge_les_livres_fabriques_et_rien_d_autre(ecran):
 
 
 def test_connexions_et_reglages(ecran):
-    c = ecran.get("/api/connexions").json()
-    assert c["liseuse"]["reglee"] and c["liseuse"]["cle_publique"].startswith("ssh-ed25519 ")
-    assert c["carnet"]["nombre"] == 2 and c["home_assistant"]["jeton_regle"] is True
+    fiches = {s["id"]: s for s in ecran.get("/api/maison/services").json()["services"]}
+    assert fiches["liseuse"]["etat"] in maison.ETATS_SERVICE and "carnet" in fiches
     ecran.post("/generer", headers=PORTEUR)
-    assert ecran.get("/api/connexions").json()["home_assistant"]["dernier_appel"]
     r = ecran.get("/api/reglages").json()
     assert r["titre_foyer"] == "Maison des Tilleuls" and r["mot_de_passe_papiers"] is True
-    assert "papiers-essai" not in str(r)
-    assert any("refabriqué" in l["quoi"] for l in r["journal"])
+    assert "papiers-essai" not in str(r) and "journal" not in r and "user" not in r["liseuse"]
+    lignes = ecran.get("/api/journal").json()["lignes"]
+    assert any("refabriqué" in l["phrase"] for l in lignes)
