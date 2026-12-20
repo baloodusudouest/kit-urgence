@@ -21,6 +21,8 @@ def arbre(tmp_path, fichiers: dict[str, str]) -> Path:
     return tmp_path
 
 
+@pytest.mark.skipif(not (RACINE / "frontend" / "src").is_dir(),
+                    reason="tests lancés dans l'image : les sources de l'interface n'y sont pas (le contrôle tourne dans sa propre étape de la CI)")
 def test_le_depot_est_propre():
     assert controle.controler(RACINE) == []
 
