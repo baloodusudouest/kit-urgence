@@ -69,7 +69,7 @@ def test_verifier_inconnu_et_pas_relie(client):
 
 
 def test_copies_communes_non_retouchees():
-    assert maison.CONTRAT == 3 and maison.VERSION_SOCLE == "0.17.3"
+    assert maison.CONTRAT == 3
     assert maison.empreinte_calculee() == maison.empreinte_ecrite()
     for nom in maison.FICHIERS_INTERFACE:
         chemin = RACINE / "frontend" / "src" / "lib" / "services" / nom
@@ -122,3 +122,20 @@ def test_livrer_sert_d_essai_et_carnet_ha(client):
     assert carnet["etat"] == "repond" and carnet["detail"].startswith("2 contact(s) reçus ")
     ha = client.post("/api/maison/services/home-assistant/verifier").json()
     assert ha["etat"] == "repond" and "aucun appel" in ha["detail"]
+
+
+def test_carnet_en_attente_tant_qu_il_n_a_rien_depose(client, jeu):
+    connecter(client)
+    (jeu / "data" / "config" / "contacts-urgence.vcf").unlink()
+    fiche = client.post("/api/maison/services/carnet/verifier").json()
+    assert fiche["etat"] == "attente" and "rien déposé" in fiche["detail"]
+
+
+def test_carnet_depose_puis_disparu_n_est_plus_en_attente(client, jeu):
+    connecter(client)
+    assert client.post("/api/maison/services/carnet/verifier").json()["etat"] == "repond"
+    (jeu / "data" / "config" / "contacts-urgence.vcf").unlink()
+    main.SERVICES._dernier.clear()                      # sans la limite d'un essai par 30 s
+    fiche = client.post("/api/maison/services/carnet/verifier").json()
+    assert fiche["etat"] == "ne_repond_pas" and "a disparu" in fiche["detail"]      # la vraie panne se voit
+    assert "contacts_recus_le" not in client.get("/status").json()

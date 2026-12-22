@@ -1,11 +1,22 @@
 # Changelog — kit-urgence
 
+## 2.11.0 — 22 décembre 2026 (rattrapage du socle 0.18.1)
+- Socle 0.18.1 recopié (`maison.py`, `journal.py`, les trois fichiers de `lib/services/`, `ui/button`, `BoutonMaintenu`, `Journal`, `Repliable`, `Rail`) ; aucune adaptation propre n'existait dans ces fichiers. 
+- Boutons à bascule à la règle commune ; les tuiles d'À traiter gardent leur style (`data-selection="propre"`).
+- Connexion : la fiche carnet dit « En attente » (gris) tant que carnet n'a jamais rien déposé (premier dépôt gardé dans `contacts_recus_le` : un fichier disparu ensuite est une panne) ; avant, elle passait « Ne répond pas » après « Vérifier ».
+- Journal : annuler la première saisie d'un réglage, ou le premier « papier imprimé », efface une donnée : « Annuler » devient un appui maintenu.
+- Copie de nuit : l'heure vient du socle (`maison.heure_copie`), toujours 02:40.
+- Copie de nuit : `journal.db` y est toujours.
+- Journal : annuler une ligne qui a changé depuis l'affichage est refusé (409, « Cette ligne a changé, recharge le Journal. »).
+- Connexion : en lecture seule, la fiche Liseuse dit « Lecture seule : ce geste est coupé. » au lieu d'un bouton grisé.
+- Jamais essayé sur la vraie installation.
+
 ## 2.10.0 — 20 décembre 2026 (charte commune 0.17.0, olive kaki)
 ### Interface
 - L'appli passe à la charte commune 0.17.0 (socle 0.17.3). Sa couleur est maintenant l'**olive kaki** : le rouge brique est retiré, parce que le rouge est réservé aux gestes qui effacent. L'icône (onglet, écran d'accueil de l'iPhone) est recolorée de la même façon.
 - Le rail commun montre l'icône et le nom de l'appli, puis « À traiter » (avec son nombre), « Kit » (l'écran sur lequel l'appli s'ouvre), « Connexion » et « Réglages », avec la version en bas : un clic dessus ouvre les nouveautés. Sur iPhone, la version est en bas de Réglages. Il n'y a plus de surtitre au-dessus des titres d'écran.
 - « À traiter » ne montre que ce qui attend ta décision ; s'il n'y a rien, il dit « Rien à traiter. ». « À savoir » n'attend rien : elle passe sous « Pour information » et ne compte plus ni au rail ni dans l'Anneau. La phrase d'état du kit (« Le kit est à jour sur la liseuse… ») est maintenant sous le titre de « Kit ».
-- **Mot de passe des papiers trop court : nouvelle tuile avec « J'accepte »** (remarque de Julien). Le seuil reste à 12 caractères. « J'accepte » fait taire l'avertissement pour ce mot de passe-là ; si le mot de passe change, l'avertissement revient. Le geste est écrit au Journal, et tu peux l'annuler d'un clic. Il reste permis en lecture seule : il n'écrit rien chez un service.
+- **Mot de passe des papiers trop court : nouvelle tuile avec « J'accepte »** (remarque du propriétaire). Le seuil reste à 12 caractères. « J'accepte » fait taire l'avertissement pour ce mot de passe-là ; si le mot de passe change, l'avertissement revient. Le geste est écrit au Journal, et tu peux l'annuler d'un clic. Il reste permis en lecture seule : il n'écrit rien chez un service.
 - Réglages en blocs, un « Enregistrer » par bloc : « Les livres » (le nom du foyer), puis Restaurer les réglages, le Journal, les lignes d'état (Données, Écriture, mot de passe des papiers), la version et « Se déconnecter ». Les réglages de la liseuse (adresse, port, dossier, recherche) sont maintenant sur la fiche Liseuse, dans Connexion, avec leur propre « Enregistrer ».
 - Tout geste qui efface (supprimer un texte ou un numéro, retirer un guide ou un papier, effacer un papier mis de côté, retirer un livre sans source) passe par le bouton commun : appui maintenu 1,5 seconde à la souris, « puis Valider » au toucher. Plus de « Oui, supprimer » ni de question en deux boutons faits à la main.
 - Dates dites simplement (« 20 déc. 2026, 11:06 »), jamais au format machine. Tailles de texte de l'échelle commune. L'écran de connexion parle à la deuxième personne.
@@ -17,7 +28,7 @@
 - Nouvelles routes : `GET /api/changelog` (les 10 dernières versions, lues dans le `CHANGELOG.md` de l'image), `POST /api/avertissements/papiers-court/accepter`. Retirées : `GET /api/connexions` et `POST /api/liseuse/verifier` (annoncées pour cette version ; « Vérifier » de la fiche Liseuse fait la même comparaison).
 - Socle 0.17.3 : `app/maison.py`, `app/journal.py` et les trois fichiers de `frontend/src/lib/services/` sont ceux du socle. L'ancien `app/journal.py` devient `app/journal_ancien.py`, en lecture seule, pour la reprise. Aucune clé de réglage ni de sauvegarde n'est renommée.
 - Contrôles : `tools/controle_boutons.py` (aucun `<button>` écrit à la main, aucune taille de texte au jugé) est lancé dans la CI, avec pyflakes sur `app/`.
-- Réglages refusés en lecture seule : choix de Julien du 16/11/2026 (2.5.1), gardé tel quel, bien que la charte les permette.
+- Réglages refusés en lecture seule : choix du propriétaire du 16/11/2026 (2.5.1), gardé tel quel, bien que la charte les permette.
 - Relecture d'Ultron (même version) : le Journal (`journal.db`) et ses copies de nuit vivent dans le dossier d'état, hors partage réseau ; un `journal.db` resté dans le dossier de données est déplacé au démarrage.
 - Le Journal s'écrit après le geste, d'après son résultat : une livraison ou une fabrication qui échoue y est notée « Livraison ratée. » ou « Fabrication ratée. », avec la raison brute en Détail. La dernière erreur gardée dans l'état, la tuile « Erreur » et `/status` sont des phrases sans adresse ni secret.
 - Reprise de l'ancien journal plus solide : une ligne à la date illisible est reprise avec la date d'origine en Détail, une ligne illisible est sautée et nommée (une ligne au Journal), les lignes identiques et les redémarrages ne font aucun doublon.
@@ -28,7 +39,7 @@
 - **Jamais essayé sur la vraie installation** : le déplacement d'un `journal.db` resté dans les données, la reprise de l'ancien journal sur le vrai `journal.jsonl`, la copie de nuit de `journal.db` chez l'Anneau, la tuile « Dossier de données » quand le dossier refuse vraiment, l'appui maintenu sur un vrai PC et sur un vrai iPhone, l'olive kaki sur les écrans réels.
 
 ## 2.9.0 — 19 décembre 2026 (listes repliables)
-- Composant commun `Repliable` (socle 0.15.0, `frontend/src/lib/components/Repliable.svelte`, copie du socle) : toute liste de l'appli est dans un bloc repliable, **ouvert au départ jusqu'à 5 éléments, replié au-delà**, sans mémoire de l'état (choix de Julien du 19/12/2026). Aucun changement de comportement, de texte ni de donnée.
+- Composant commun `Repliable` (socle 0.15.0, `frontend/src/lib/components/Repliable.svelte`, copie du socle) : toute liste de l'appli est dans un bloc repliable, **ouvert au départ jusqu'à 5 éléments, replié au-delà**, sans mémoire de l'état (choix du propriétaire du 19/12/2026). Aucun changement de comportement, de texte ni de donnée.
 - Listes passées dans `Repliable` (écran › liste) :
   - Kit › Contacts (livre 02) ; Kit › Textes (livres 00 et 01, forcée ouverte si un lien de « À traiter » vise un texte) ; Kit › Versions gardées (d'un texte) ; Kit › une liste par catégorie de numéros (livre 02) ; Kit › Papiers conseillés (une liste par groupe) ; Kit › Dans le livre (papiers) ; Kit › Mis de côté (papiers) ; Kit › Guides déclarés.
   - Réglages › Différences (aperçu d'une sauvegarde) ; Réglages › Journal.
@@ -51,11 +62,11 @@
 
 ## 2.7.3 — 23 novembre 2026 (listes déroulantes lisibles en sombre)
 
-- **Listes déroulantes illisibles sur PC** (constaté par Julien dans Dîme, 23/11/2026) : la liste ouverte d'un `<select>` gardait un fond blanc tout en reprenant le texte crème de l'appli. `frontend/src/app.css` reprend le bloc du socle 0.12.2 (« Listes déroulantes (socle 0.12.2) ») : choix aux couleurs des menus, titres de groupe en gras, choix désactivés en gris.
+- **Listes déroulantes illisibles sur PC** (constaté par le propriétaire dans Dîme, 23/11/2026) : la liste ouverte d'un `<select>` gardait un fond blanc tout en reprenant le texte crème de l'appli. `frontend/src/app.css` reprend le bloc du socle 0.12.2 (« Listes déroulantes (socle 0.12.2) ») : choix aux couleurs des menus, titres de groupe en gras, choix désactivés en gris.
 - Jamais essayé sur la vraie installation.
 
 ## 2.7.2 — 22 novembre 2026 (barre d'onglets collée en bas)
-- **iPhone : barre d'onglets collée au bord bas**, sur toute la largeur, au lieu de la pilule flottante (demande de Julien, 22/11/2026, pour toutes les applis maison ; socle 0.12.1). Le rail des PC ne change pas.
+- **iPhone : barre d'onglets collée au bord bas**, sur toute la largeur, au lieu de la pilule flottante (demande du propriétaire, 22/11/2026, pour toutes les applis maison ; socle 0.12.1). Le rail des PC ne change pas.
 - **Jamais essayé sur la vraie installation.**
 
 ## 2.7.1 — 20 novembre 2026 (socle 0.11.1)
@@ -74,7 +85,7 @@
 - **Jamais essayé sur la vraie installation.**
 
 ## 2.6.1 — 18 novembre 2026 (mot de passe court : avertissement seulement)
-- **Mot de passe des papiers court (moins de 12 caractères)** : choix de Julien, le livre des papiers est de nouveau **fabriqué et chiffré comme avant** ; l'écran avertit seulement (Réglages, livre 05, avertissements : « mot de passe des papiers court (N caractères) : 12 au moins conseillés »). Rien n'est proposé au retrait à cause de la longueur. Remplace le refus de la 2.5.7 (M45).
+- **Mot de passe des papiers court (moins de 12 caractères)** : choix du propriétaire, le livre des papiers est de nouveau **fabriqué et chiffré comme avant** ; l'écran avertit seulement (Réglages, livre 05, avertissements : « mot de passe des papiers court (N caractères) : 12 au moins conseillés »). Rien n'est proposé au retrait à cause de la longueur. Remplace le refus de la 2.5.7 (M45).
 - Mot de passe absent : inchangé (livre des papiers non fabriqué, dit en clair).
 - Gardés de la 2.5.7 : l'empreinte lente et salée (PBKDF2) et la reprise des anciennes empreintes au premier démarrage. Un livre des papiers déjà fait avec un mot de passe court en 2.5.6 n'est ni refait ni proposé au retrait après la mise à jour (test).
 
@@ -117,7 +128,7 @@
 
 ## 2.5.1 — 2026-11-16
 
-- **Lecture seule stricte pour les réglages** (choix de Julien) : en lecture seule, les réglages du kit (foyer, liseuse, recherche) ne se changent plus ni ne se restaurent depuis l'Anneau, comme avant la 2.5 ; champs et boutons grisés dans Réglages. Les autres changements de la 2.5.0 restent.
+- **Lecture seule stricte pour les réglages** (choix du propriétaire) : en lecture seule, les réglages du kit (foyer, liseuse, recherche) ne se changent plus ni ne se restaurent depuis l'Anneau, comme avant la 2.5 ; champs et boutons grisés dans Réglages. Les autres changements de la 2.5.0 restent.
 
 ## 2.5.0 — 16 novembre 2026
 - **Réglages sauvegardés chez l'Anneau** (module commun `app/maison.py`, contrat 2, copié tel quel) :

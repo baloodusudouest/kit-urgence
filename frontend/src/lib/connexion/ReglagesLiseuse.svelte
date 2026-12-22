@@ -2,7 +2,7 @@
   // Les réglages propres au lien « Liseuse » (fiche Liseuse, `reglages` : adresse, port, dossier, recherche), montrés SOUS la
   // fiche avec leur « Enregistrer » : un réglage n'est qu'à un endroit (Réglages ne les montre plus). Valeurs : GET
   // /api/reglages ; écriture : PUT /api/reglages (le corps complet, comme avant ; le serveur contrôle, écrit au Journal).
-  // 2.5.1 (choix de Julien, gardé) : en lecture seule, les réglages du kit ne se changent pas.
+  // 2.5.1 (choix du propriétaire, gardé) : en lecture seule, les réglages du kit ne se changent pas.
   import { onMount } from 'svelte'
   import { api } from '$lib/api.js'
   import { Button } from '$lib/components/ui/button/index.js'

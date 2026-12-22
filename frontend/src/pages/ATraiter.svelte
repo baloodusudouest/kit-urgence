@@ -104,6 +104,7 @@
     id={def.cle}
     variant="outline"
     aria-pressed={choisie === def.cle}
+    data-selection="propre"
     aria-label="{def.nom} : {d.tuiles[def.cle].nombre}"
     onclick={() => { choisie = choisie === def.cle ? null : def.cle; message = '' }}
     class="h-auto min-h-28 min-w-0 flex-col items-stretch justify-between gap-2 rounded-2xl border-border bg-card p-4 text-left whitespace-normal hover:bg-secondary aria-pressed:border-app-texte aria-pressed:bg-secondary"

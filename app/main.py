@@ -131,14 +131,15 @@ def _origine_permise(request: Request) -> None:
 # « externe » (Home Assistant ou carnet, par jeton).
 
 def _noter(quoi: str, phrase: str, origine: str = "ecran", service: str | None = None, avant: dict | None = None,
-           apres: dict | None = None, annulable: bool = False, detail: str | None = None):
+           apres: dict | None = None, annulable: bool = False, detail: str | None = None, maintenir: bool = False):
     """Écrit au Journal ; rend le numéro de la ligne (None si le Journal est absent ou en panne : une panne du Journal
     n'empêche jamais le geste, il est déjà fait)."""
     j = ETAT.get("journal")
     if j is None:
         return None
     try:
-        return j.ecrire(quoi, phrase, origine, service, avant=avant, apres=apres, annulable=annulable, detail=detail)
+        return j.ecrire(quoi, phrase, origine, service, avant=avant, apres=apres, annulable=annulable, detail=detail,
+                        maintenir=maintenir)
     except Exception as exc:  # noqa: BLE001
         log.warning("geste fait, mais non noté au Journal (%s)", maison.message_erreur(exc))
         return None
@@ -211,6 +212,7 @@ def _generer(cfg: config.Config, forcer: bool = True) -> dict:
     with _TRAVAIL:
         try:
             with maison.TACHES.tour(TACHE_FABRICATION):
+                _contacts_deja_recus()      # carnet dépose puis demande la fabrication : le premier dépôt est noté
                 return generate.generer(cfg, forcer=forcer)
         except Exception as exc:  # noqa: BLE001 — l'erreur est montrée à l'écran et à Home Assistant
             log.exception("Échec de la génération")
@@ -273,7 +275,6 @@ def _scrutation() -> None:
 TACHE_DONNEES = "ecriture-du-dossier"
 PERIODE_DONNEES_S = 3600
 ID_TUILE_DONNEES = "donnees"
-HEURE_COPIE = "02:40"          # copie de nuit du Journal : maison.HEURES_COPIE ne connaît pas encore le kit (maison.py ne se retouche pas)
 DOSSIER_COPIES = "copies"
 HISTORIQUE_RELU = "historique-relu"
 
@@ -420,7 +421,8 @@ async def _demarrage_taches() -> None:
         fonds.append(asyncio.create_task(j.planifier_purge()))
         if not os.environ.get("KIT_SANS_TACHES"):           # K9 : drapeau à part (tests), la scrutation a le sien
             fonds.append(asyncio.create_task(
-                maison.planifier_copie(sauvegarde.APPLI, [j.chemin], config.STATE / DOSSIER_COPIES, HEURE_COPIE)))
+                maison.planifier_copie(sauvegarde.APPLI, [j.chemin], config.STATE / DOSSIER_COPIES,
+                                       maison.heure_copie(sauvegarde.APPLI))))
         if os.environ.get("KIT_SANS_TACHES"):
             _reprendre_ancien_journal(j)             # tests : tout est repris avant la première requête
         else:
@@ -476,14 +478,39 @@ def _essai_liseuse() -> tuple[bool, str]:
     return True, " ".join(x for x in [f"{len(r['identiques'])} livre(s) identiques.", *ecarts] if x)
 
 
+def _contacts_deja_recus() -> bool:
+    """Vrai dès qu'un fichier de contacts lisible a été vu une fois, même s'il a disparu depuis ; le note au passage."""
+    if status.read().get("contacts_recus_le"):
+        return True
+    chemin = config.DATA / "config" / config.load().contacts_vcf
+    if not chemin.exists():
+        return False
+    try:
+        contacts.lire_vcf(chemin)
+    except Exception:  # noqa: BLE001 — fichier illisible : rien à noter, l'essai dira la panne
+        return True
+    status.update(contacts_recus_le=status.now())
+    return True
+
+
 def _essai_carnet() -> tuple[bool, str]:
     """Lecture locale seulement : le fichier de contacts déposé par carnet (le kit ne joint pas carnet)."""
     cfg = config.load()
     chemin = config.DATA / "config" / cfg.contacts_vcf
     if not chemin.exists():
+        if _contacts_deja_recus():
+            return False, "Le fichier de contacts déposé par carnet a disparu."
         return False, "Aucun contact reçu : carnet n'a encore rien déposé."
     nombre = len(contacts.lire_vcf(chemin))
+    _contacts_deja_recus()
     return True, f"{nombre} contact(s) reçus {_quand(etat._iso_fichier(chemin))}."
+
+
+def _attente_carnet() -> str | None:
+    """Fiche carnet « En attente » (gris) tant que carnet n'a jamais rien déposé ; ensuite l'essai parle."""
+    if _contacts_deja_recus():
+        return None
+    return "carnet n'a encore rien déposé : c'est lui qui envoie les contacts du groupe Urgence."
 
 
 def _essai_home_assistant() -> tuple[bool, str]:
@@ -589,7 +616,7 @@ SERVICES.ajouter(
         "fabrication.",
     ecrit="Rien : le kit n'écrit rien dans carnet.",
     regle=lambda: bool(jeton()), reglage="KIT_API_TOKEN",
-    essai=_essai_carnet)
+    essai=_essai_carnet, attente=_attente_carnet)
 SERVICES.ajouter(
     "home-assistant", "Home Assistant",
     lit="Le kit ne lit rien chez lui : Home Assistant lit l'état du kit sans clé (/status), et lance fabrication, "
@@ -602,7 +629,7 @@ maison.monter_services(app, SERVICES, _session_ok)
 
 
 # ================================================================ « À traiter » lu par l'Anneau (2.8.0, contrat 4, socle 0.12.0)
-# GET /api/maison/a-traiter : une entrée par tuile de l'écran « À traiter » qui attend une décision de Julien, avec le
+# GET /api/maison/a-traiter : une entrée par tuile de l'écran « À traiter » qui attend une décision du propriétaire, avec le
 # MÊME calcul que l'écran (`etat.tuiles`, route /api/etat). « À savoir » (avertissement) n'est qu'une information :
 # elle n'est pas publiée. Libellés génériques, jamais un nom de papier ni de contact.
 
@@ -655,7 +682,8 @@ def health(request: Request) -> dict:
 
 
 PREFIXE_PUBLIC_COURT = "05 – Papiers : mot de passe des papiers court"
-INTERNES = ("sources", "papier_instantane", "essai", "disparitions_acceptees", "dernier_appel_jeton", "acceptations")
+INTERNES = ("sources", "papier_instantane", "essai", "disparitions_acceptees", "dernier_appel_jeton", "acceptations",
+            "contacts_recus_le")
 
 
 def _etat_public(e: dict | None = None) -> dict:
@@ -726,7 +754,8 @@ def _papier_imprime(origine: str = "ecran") -> dict:
     _noter("papier-imprime", "Version papier marquée imprimée.", origine,
            avant={"version": avant.get("version_papier_imprimee"), "instantane": avant.get("papier_instantane"),
                   "le": avant.get("papier_imprime_le")},
-           apres={"le": resultat["papier_imprime_le"]}, annulable=True)
+           apres={"le": resultat["papier_imprime_le"]}, annulable=True,
+           maintenir=not avant.get("papier_imprime_le"))     # premier papier : annuler efface la marque
     return resultat
 
 
@@ -1089,12 +1118,14 @@ def _noter_reglages(avant: dict, apres: dict, debut: str = "Réglage modifié", 
     if changes:
         noms = ", ".join(_libelle_reglage(k) for k in changes)
         _noter(quoi, f"{debut} : {noms}.", origine, avant={k: avant.get(k) for k in changes},
-               apres={k: apres[k] for k in changes}, annulable=True)
+               apres={k: apres[k] for k in changes}, annulable=True,
+               # annuler une première saisie efface la valeur tapée : appui maintenu
+               maintenir=any(avant.get(k) in (None, "", [], {}) for k in changes))
 
 
 def _defaire_reglage(avant, apres) -> None:
     """Annuleur du Journal : remet les anciennes valeurs seulement si les valeurs actuelles sont encore celles d'après.
-    Refusé en lecture seule (2.5.1, choix de Julien : les réglages du kit y restent figés), avec sa phrase."""
+    Refusé en lecture seule (2.5.1, choix du propriétaire : les réglages du kit y restent figés), avec sa phrase."""
     exiger_ecriture("dans les réglages du kit")
     avant, apres = avant or {}, apres or {}
     with _TRAVAIL:
@@ -1166,7 +1197,7 @@ def _defaire_texte(avant, apres) -> None:
 
 @app.put("/api/reglages")
 def api_enregistrer_reglages(corps=Body(...)):
-    """Réglages du kit. 2.5.1 (choix de Julien) : refusés en lecture seule, comme avant la 2.5.
+    """Réglages du kit. 2.5.1 (choix du propriétaire) : refusés en lecture seule, comme avant la 2.5.
     Mauvais type → 400, hors bornes → 422. Une ligne annulable au Journal."""
     exiger_ecriture("dans les réglages du kit")
     with _TRAVAIL:
@@ -1347,7 +1378,7 @@ def api_restaurer_voir(le: str = ""):
 @app.post("/api/restaurer")
 def api_restaurer(corps: dict = Body(...)):
     """Applique les réglages d'une sauvegarde qui diffèrent d'aujourd'hui. Refusé en lecture seule (2.5.1,
-    choix de Julien). Les valeurs passent par les mêmes contrôles que l'écran."""
+    choix du propriétaire). Les valeurs passent par les mêmes contrôles que l'écran."""
     exiger_ecriture("dans les réglages du kit")
     le = str(corps.get("le", ""))
     if not le:

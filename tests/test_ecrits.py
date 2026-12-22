@@ -74,7 +74,7 @@ def test_lecture_seule_refuse_toutes_les_ecritures_deux_fois(ecran, jeu, monkeyp
 
 
 def test_les_reglages_sont_refuses_en_lecture_seule(ecran, jeu, monkeypatch):
-    """2.5.1 (choix de Julien) : en lecture seule, les réglages du kit ne se changent pas, comme avant la 2.5."""
+    """2.5.1 (choix du propriétaire) : en lecture seule, les réglages du kit ne se changent pas, comme avant la 2.5."""
     monkeypatch.setenv("KIT_LECTURE_SEULE", "1")
     avant = config.load().scrutation_secondes
     r = ecran.put("/api/reglages", json={"titre_foyer": "Maison du Puits", "scrutation_secondes": 90,

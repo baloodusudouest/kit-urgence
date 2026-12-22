@@ -49,7 +49,7 @@ class Config:
     @property
     def papiers_probleme(self) -> str:
         """Pourquoi le livre des papiers ne peut pas être chiffré ("" : rien ne l'empêche).
-        2.6.1 (choix de Julien) : seul un mot de passe absent empêche le livre ; un mot de passe court
+        2.6.1 (choix du propriétaire) : seul un mot de passe absent empêche le livre ; un mot de passe court
         ne donne qu'un avertissement (`papiers_avertissement`)."""
         if not self.papiers_password:
             return "le mot de passe des papiers est absent de la stack"

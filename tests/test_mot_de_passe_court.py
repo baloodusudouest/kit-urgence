@@ -1,4 +1,4 @@
-"""2.6.1 (choix de Julien) : un mot de passe des papiers court (< 12 caractères) ne donne plus qu'un
+"""2.6.1 (choix du propriétaire) : un mot de passe des papiers court (< 12 caractères) ne donne plus qu'un
 avertissement ; le livre des papiers est fabriqué et chiffré comme avant, rien n'est proposé au retrait."""
 from __future__ import annotations
 

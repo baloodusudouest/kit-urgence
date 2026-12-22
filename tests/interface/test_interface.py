@@ -136,6 +136,7 @@ def test_l_appli_s_ouvre_sur_le_kit_avec_un_rail_dans_l_ordre(page):
 def test_a_traiter_ne_montre_que_ce_qui_attend_une_decision(page):
     aller(page, "À traiter")
     for nom in ("Essai du kit", "À compléter", "Numéros à vérifier", "Guides incomplets", "Mot de passe des papiers court"):
+        tuile(page, nom).wait_for()                       # les tuiles arrivent après la lecture de l'état
         assert tuile(page, nom).count() == 1, nom
     assert tuile(page, "Erreur").count() == 0                       # une tuile à zéro s'efface
     assert page.locator("#phrase").count() == 0                     # plus de phrase d'état ici : elle est sur le Kit
@@ -146,7 +147,7 @@ def test_a_traiter_ne_montre_que_ce_qui_attend_une_decision(page):
 
 
 def test_j_accepte_un_mot_de_passe_court_puis_je_annule(page):
-    """Remarque de Julien : le seuil reste à 12, et « J'accepte » fait taire l'avertissement pour CE mot de passe ; le geste
+    """Remarque du propriétaire : le seuil reste à 12, et « J'accepte » fait taire l'avertissement pour CE mot de passe ; le geste
     est au Journal et s'annule (l'avertissement revient)."""
     aller(page, "À traiter")
     avant = int(re.search(r", (\d+)$", page.locator("nav[aria-label=Sections] a[aria-label^='À traiter']").get_attribute("aria-label")).group(1))

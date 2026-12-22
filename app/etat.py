@@ -149,7 +149,7 @@ def livres(cfg: Config) -> list[dict]:
             "echec": echecs.get(nom), "va_disparaitre": nom in disparitions,
             "chiffre": nom == generate.NOM_05,
             # 2.6.1 : mot de passe des papiers court, livre fabriqué quand même
-            # 2.10.0 : plus rien quand Julien a accepté l'avertissement pour ce mot de passe (« J'accepte », À traiter)
+            # 2.10.0 : plus rien quand le propriétaire a accepté l'avertissement pour ce mot de passe (« J'accepte », À traiter)
             "avertissement": (cfg.papiers_avertissement or None) if nom == generate.NOM_05 and not acceptations.accepte(cfg) else None,
             # Pourquoi le livre des papiers n'existe pas encore, dit en clair
             "attente": None if chemin.exists() or nom != generate.NOM_05 else (

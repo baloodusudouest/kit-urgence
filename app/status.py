@@ -31,6 +31,8 @@ DEFAULT = {
     "papier_imprime_le": None,
     # 2.10.0 : avertissements acceptés {cause: {empreinte HMAC, le}} ; jamais renvoyés par une route
     "acceptations": {},
+    # 2.11.0 : premier fichier de contacts lisible vu (la fiche carnet n'est plus « En attente » après lui)
+    "contacts_recus_le": None,
 }
 
 

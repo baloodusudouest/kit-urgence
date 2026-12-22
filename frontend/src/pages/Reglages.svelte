@@ -4,7 +4,7 @@
   //  - « Les livres » : le nom du foyer (page de garde de chaque livre).
   //  - Les réglages de la liseuse (adresse, port, dossier, recherche) sont sur la fiche Liseuse, dans Connexion.
   //  - Le mot de passe des papiers ne s'affiche pas et ne se change pas ici : il vit dans la stack.
-  //  - 2.5.1 (choix de Julien, gardé) : en lecture seule, les réglages du kit ne se changent ni ne se restaurent.
+  //  - 2.5.1 (choix du propriétaire, gardé) : en lecture seule, les réglages du kit ne se changent ni ne se restaurent.
   //  - Aucun nom de variable, d'identifiant ni de date au format machine à l'écran.
   import { onMount } from 'svelte'
   import { api } from '$lib/api.js'

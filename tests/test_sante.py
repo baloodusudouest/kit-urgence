@@ -38,7 +38,7 @@ def test_health_porte_la_sante_sans_message_sans_jeton(client, monkeypatch):
     monkeypatch.setenv("MAISON_JETON", COMMUN)
     corps = client.get("/health").json()
     assert corps["ok"] is True and corps["version"] == __version__          # rien d'existant ne change
-    assert corps["version_socle"] == maison.VERSION_SOCLE == "0.17.3"
+    assert corps["version_socle"] == maison.VERSION_SOCLE
     assert corps["copie_base"] is None                                      # copie de nuit non planifiée en test (KIT_SANS_TACHES)
     noms = {t["nom"]: t for t in corps["taches"]}
     assert noms["fabrication"]["type"] == "demande" and noms["livraison"]["type"] == "demande"
